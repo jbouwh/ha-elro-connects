@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Tipo de conector",
                     "host": "Nombre de host o la dirección IP",
                     "port": "Puerto",
                     "username": "Nombre de usuario",
@@ -19,8 +20,9 @@
                     "api_key": "Clave API"
                 },
                 "data_description": {
-                    "host": "El nombre de host o la dirección IP del conector K1 en tu red local.",
-                    "port": "El puerto UDP del conector K1. El puerto predeterminado 1025 funciona en la mayoría de los casos.",
+                    "hub_type": "El modelo del conector. La compatibilidad con el K2 es experimental, no confíe en ella para las alarmas.",
+                    "host": "El nombre de host o la dirección IP del conector en tu red local.",
+                    "port": "El puerto UDP del conector. El puerto predeterminado 1025 funciona en la mayoría de los casos.",
                     "username": "Opcional. La cuenta de la app Elro Connects. Solo se usa durante la configuración para obtener el ID del conector y la clave API de la nube.",
                     "password": "Opcional. La contraseña de la cuenta de la app Elro Connects.",
                     "connector_id": "El ID del conector, que empieza por ST_. En la app Elro Connects, ve a la pestaña de inicio, abre los ajustes y selecciona el conector actual. No es necesario si inicias sesión con tu cuenta.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Tipo de conector",
                     "host": "Nombre de host o la dirección IP",
                     "port": "Puerto",
                     "username": "Nombre de usuario",
@@ -37,8 +40,9 @@
                     "api_key": "Clave API"
                 },
                 "data_description": {
-                    "host": "El nombre de host o la dirección IP del conector K1 en tu red local.",
-                    "port": "El puerto UDP del conector K1. El puerto predeterminado 1025 funciona en la mayoría de los casos.",
+                    "hub_type": "El modelo del conector. La compatibilidad con el K2 es experimental, no confíe en ella para las alarmas.",
+                    "host": "El nombre de host o la dirección IP del conector en tu red local.",
+                    "port": "El puerto UDP del conector. El puerto predeterminado 1025 funciona en la mayoría de los casos.",
                     "username": "Opcional. La cuenta de la app Elro Connects. Solo se usa durante la configuración para obtener el ID del conector y la clave API de la nube.",
                     "password": "Opcional. La contraseña de la cuenta de la app Elro Connects.",
                     "connector_id": "El ID del conector, que empieza por ST_. En la app Elro Connects, ve a la pestaña de inicio, abre los ajustes y selecciona el conector actual. No es necesario si inicias sesión con tu cuenta.",
@@ -98,10 +102,10 @@
     },
     "exceptions": {
         "command_failed": {
-            "message": "No se pudo enviar el comando al conector K1: {error}"
+            "message": "No se pudo enviar el comando al conector: {error}"
         },
         "update_failed": {
-            "message": "No se pudieron obtener los estados de los dispositivos del conector K1: {error}"
+            "message": "No se pudieron obtener los estados de los dispositivos del conector: {error}"
         }
     }
 }

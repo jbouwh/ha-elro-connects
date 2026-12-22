@@ -5,6 +5,7 @@ import logging
 
 from elro.device import (
     ATTR_BATTERY_LEVEL,
+    ATTR_CO2,
     ATTR_DEVICE_STATE,
     ATTR_HUMIDITY,
     ATTR_SIGNAL,
@@ -84,6 +85,15 @@ SENSOR_TYPES = {
             device_class=SensorDeviceClass.TEMPERATURE,
             state_class=SensorStateClass.MEASUREMENT,
             native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        ),
+    ),
+    # Only reported by the K2 CO2 detector
+    ATTR_CO2: (
+        ElroSensorDescription(
+            key=ATTR_CO2,
+            device_class=SensorDeviceClass.CO2,
+            state_class=SensorStateClass.MEASUREMENT,
+            native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
         ),
     ),
     ATTR_HUMIDITY: (

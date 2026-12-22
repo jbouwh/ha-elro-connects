@@ -12,4 +12,4 @@ homeassistant==2026.10.2
 
 pytest-homeassistant-custom-component==0.13.373
 
-lib-elro-connects==0.6.4.0
+lib-elro-connects==0.7.0.0b1

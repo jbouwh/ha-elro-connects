@@ -8,6 +8,7 @@ from homeassistant.helpers.device_registry import (
     DeviceEntry,
 )
 
+from .const import HUB_MODELS
 from .coordinator import ElroConnectsConfigEntry, ElroConnectsCoordinator
 
 _PLATFORMS: list[Platform] = [
@@ -26,7 +27,7 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
-    # The K1 connector is the hub the devices are linked to
+    # The connector is the hub the devices are linked to
     device_registry = dr.async_get(hass)
     mac_connection = (dr.CONNECTION_NETWORK_MAC, coordinator.mac_address)
 
@@ -47,8 +48,8 @@ async def async_setup_entry(
         identifiers={coordinator.hub_identifier},
         connections={mac_connection},
         manufacturer="Elro",
-        model="K1 (SF40GA)",
-        name=f"Elro Connects K1 {coordinator.connector_id}",
+        model=HUB_MODELS[coordinator.hub_type],
+        name=f"Elro Connects {coordinator.hub_type.upper()} {coordinator.connector_id}",
     ).id
 
     entry.async_on_unload(

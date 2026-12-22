@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Tipo de conector",
                     "host": "Nome do host ou endereço IP",
                     "port": "Porta",
                     "username": "Nome de usuário",
@@ -19,8 +20,9 @@
                     "api_key": "Chave API"
                 },
                 "data_description": {
-                    "host": "O nome do host ou o endereço IP do conector K1 na sua rede local.",
-                    "port": "A porta UDP do conector K1. A porta predefinida 1025 funciona na maioria dos casos.",
+                    "hub_type": "O modelo do conector. O suporte para o K2 é experimental, não dependa dele para alarmes.",
+                    "host": "O nome do host ou o endereço IP do conector na sua rede local.",
+                    "port": "A porta UDP do conector. A porta predefinida 1025 funciona na maioria dos casos.",
                     "username": "Opcional. A conta da aplicação Elro Connects. Só é utilizada durante a configuração, para obter o ID do conector e a chave API da nuvem.",
                     "password": "Opcional. A palavra-passe da conta da aplicação Elro Connects.",
                     "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. Não é necessário se iniciar sessão com a sua conta.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Tipo de conector",
                     "host": "Nome do host ou endereço IP",
                     "port": "Porta",
                     "username": "Nome de usuário",
@@ -37,8 +40,9 @@
                     "api_key": "Chave API"
                 },
                 "data_description": {
-                    "host": "O nome do host ou o endereço IP do conector K1 na sua rede local.",
-                    "port": "A porta UDP do conector K1. A porta predefinida 1025 funciona na maioria dos casos.",
+                    "hub_type": "O modelo do conector. O suporte para o K2 é experimental, não dependa dele para alarmes.",
+                    "host": "O nome do host ou o endereço IP do conector na sua rede local.",
+                    "port": "A porta UDP do conector. A porta predefinida 1025 funciona na maioria dos casos.",
                     "username": "Opcional. A conta da aplicação Elro Connects. Só é utilizada durante a configuração, para obter o ID do conector e a chave API da nuvem.",
                     "password": "Opcional. A palavra-passe da conta da aplicação Elro Connects.",
                     "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. Não é necessário se iniciar sessão com a sua conta.",
@@ -98,10 +102,10 @@
     },
     "exceptions": {
         "command_failed": {
-            "message": "Não foi possível enviar o comando para o conector K1: {error}"
+            "message": "Não foi possível enviar o comando para o conector: {error}"
         },
         "update_failed": {
-            "message": "Não foi possível obter os estados dos dispositivos do conector K1: {error}"
+            "message": "Não foi possível obter os estados dos dispositivos do conector: {error}"
         }
     }
 }
