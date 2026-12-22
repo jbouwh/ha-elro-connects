@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Connector-Typ",
                     "host": "Hostname oder IP-Adresse",
                     "port": "IP-Port",
                     "username": "Nutzername",
@@ -19,6 +20,7 @@
                     "api_key": "API-Schlüssel"
                 },
                 "data_description": {
+                    "hub_type": "Das Modell des Connectors. Die Unterstützung für den K2 ist experimentell, verlassen Sie sich für Alarme nicht darauf.",
                     "host": "Der Hostname oder die IP-Adresse des K1-Konnektors in deinem lokalen Netzwerk.",
                     "port": "Der UDP-Port des K1-Konnektors. Der Standardport 1025 funktioniert in den meisten Fällen.",
                     "username": "Optional. Das Konto der Elro Connects-App. Es wird nur bei der Einrichtung verwendet, um die Konnektor-ID und den API-Schlüssel aus der Cloud abzurufen.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Connector-Typ",
                     "host": "Hostname oder IP-Adresse",
                     "port": "IP-Port",
                     "username": "Nutzername",
@@ -37,6 +40,7 @@
                     "api_key": "API-Schlüssel"
                 },
                 "data_description": {
+                    "hub_type": "Das Modell des Connectors. Die Unterstützung für den K2 ist experimentell, verlassen Sie sich für Alarme nicht darauf.",
                     "host": "Der Hostname oder die IP-Adresse des K1-Konnektors in deinem lokalen Netzwerk.",
                     "port": "Der UDP-Port des K1-Konnektors. Der Standardport 1025 funktioniert in den meisten Fällen.",
                     "username": "Optional. Das Konto der Elro Connects-App. Es wird nur bei der Einrichtung verwendet, um die Konnektor-ID und den API-Schlüssel aus der Cloud abzurufen.",

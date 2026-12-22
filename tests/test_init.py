@@ -59,7 +59,7 @@ async def test_setup_integration_update_fail(
     await hass.async_block_till_done()
     assert (
         "elro_connects integration not ready yet: Could not get the device states "
-        "from the K1 connector: K1 connection error; Retrying" in caplog.text
+        "from the connector: K1 connection error; Retrying" in caplog.text
     )
 
 

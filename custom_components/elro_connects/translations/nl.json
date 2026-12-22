@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Type connector",
                     "host": "Hostnaam of IP adres",
                     "port": "Poort",
                     "username": "Gebruikersnaam",
@@ -19,8 +20,9 @@
                     "api_key": "API key"
                 },
                 "data_description": {
-                    "host": "De hostnaam of het IP-adres van de K1-connector in je lokale netwerk.",
-                    "port": "De UDP-poort van de K1-connector. De standaardpoort 1025 werkt in de meeste gevallen.",
+                    "hub_type": "Het model van de connector. De ondersteuning voor de K2 is experimenteel, vertrouw er niet op voor alarmmeldingen.",
+                    "host": "De hostnaam of het IP-adres van de connector in je lokale netwerk.",
+                    "port": "De UDP-poort van de connector. De standaardpoort 1025 werkt in de meeste gevallen.",
                     "username": "Optioneel. Het account van de Elro Connects-app. Wordt alleen tijdens de installatie gebruikt om het connector-ID en de API key uit de cloud op te halen.",
                     "password": "Optioneel. Het wachtwoord van het account van de Elro Connects-app.",
                     "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Niet nodig als je inlogt met je account.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Type connector",
                     "host": "Hostnaam of IP adres",
                     "port": "Poort",
                     "username": "Gebruikersnaam",
@@ -37,8 +40,9 @@
                     "api_key": "API key"
                 },
                 "data_description": {
-                    "host": "De hostnaam of het IP-adres van de K1-connector in je lokale netwerk.",
-                    "port": "De UDP-poort van de K1-connector. De standaardpoort 1025 werkt in de meeste gevallen.",
+                    "hub_type": "Het model van de connector. De ondersteuning voor de K2 is experimenteel, vertrouw er niet op voor alarmmeldingen.",
+                    "host": "De hostnaam of het IP-adres van de connector in je lokale netwerk.",
+                    "port": "De UDP-poort van de connector. De standaardpoort 1025 werkt in de meeste gevallen.",
                     "username": "Optioneel. Het account van de Elro Connects-app. Wordt alleen tijdens de installatie gebruikt om het connector-ID en de API key uit de cloud op te halen.",
                     "password": "Optioneel. Het wachtwoord van het account van de Elro Connects-app.",
                     "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Niet nodig als je inlogt met je account.",
@@ -98,10 +102,10 @@
     },
     "exceptions": {
         "command_failed": {
-            "message": "Kan het commando niet naar de K1-connector sturen: {error}"
+            "message": "Kan het commando niet naar de connector sturen: {error}"
         },
         "update_failed": {
-            "message": "Kan de apparaatstatussen niet ophalen van de K1-connector: {error}"
+            "message": "Kan de apparaatstatussen niet ophalen van de connector: {error}"
         }
     }
 }

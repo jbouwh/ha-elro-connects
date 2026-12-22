@@ -403,6 +403,7 @@ async def test_reconfigure_form_suggests_current_data(
         if key.description
     }
     assert suggested == {
+        "hub_type": "k1",
         CONF_HOST: "1.1.1.1",
         CONF_CONNECTOR_ID: "ST_deadbeef0000",
         CONF_PORT: 1025,

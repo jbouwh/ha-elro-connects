@@ -1,30 +1,34 @@
-"""Elro Connects K1 data update coordinator."""
+"""Elro Connects data update coordinator."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import copy
 from datetime import timedelta
 import logging
 from typing import Any
 
-from elro.api import K1
-from elro.command import (
-    GET_ALL_EQUIPMENT_STATUS,
-    GET_DEVICE_NAMES,
-    SET_DEVICE_NAME,
-    CommandAttributes,
-)
-from elro.device import ATTR_DEVICE_STATE, STATE_UNKNOWN
-from elro.utils import update_state_data
+from elro.device import ATTR_DEVICE_STATE, ATTR_NAME, STATE_UNKNOWN
+from elro.hub import ElroHub, HubError
+from elro.k1.hub import K1Hub
+from elro.k2.hub import K2Hub
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_PORT
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_CONNECTOR_ID, DEFAULT_INTERVAL, DOMAIN, ELRO_CONNECTS_NEW_DEVICE
+from .const import (
+    CONF_CONNECTOR_ID,
+    CONF_HUB_TYPE,
+    DEFAULT_INTERVAL,
+    DOMAIN,
+    ELRO_CONNECTS_NEW_DEVICE,
+    HUB_K1,
+    HUB_K2,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,12 +41,12 @@ type DeviceData = dict[str, Any]
 
 
 class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
-    """Communicate with the Elro Connects K1 adapter and update the coordinator."""
+    """Communicate with an Elro Connects hub and update the coordinator."""
 
     config_entry: ElroConnectsConfigEntry
 
     def __init__(self, hass: HomeAssistant, entry: ElroConnectsConfigEntry) -> None:
-        """Initialize the K1 connector."""
+        """Initialize the connector."""
         super().__init__(
             hass,
             _LOGGER,
@@ -54,15 +58,73 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         self._api_lock = asyncio.Lock()
         self._connector_id: str = entry.data[CONF_CONNECTOR_ID]
         self.hub_identifier = (DOMAIN, self._connector_id)
-        # The device registry ID of the K1 hub, set when the entry is set up
+        # The device registry ID of the hub, set when the entry is set up
         self.hub_device_id: str = ""
         self.mac_address = format_mac(self._connector_id[3:])
         self._retry_count = 0
-        self.api = K1(
-            entry.data[CONF_HOST],
-            entry.data[CONF_CONNECTOR_ID],
-            entry.data[CONF_PORT],
-            entry.data.get(CONF_API_KEY),
+        self.hub_type: str = entry.data.get(CONF_HUB_TYPE, HUB_K1)
+        self.hub: ElroHub
+        if self.hub_type == HUB_K2:
+            # The K2 protocol has a fixed port and no API key
+            self.hub = K2Hub(entry.data[CONF_HOST], self._connector_id)
+        else:
+            self.hub = K1Hub(
+                entry.data[CONF_HOST],
+                self._connector_id,
+                entry.data[CONF_PORT],
+                entry.data.get(CONF_API_KEY),
+            )
+        self._stop_listening: Callable[[], None] | None = None
+
+    async def _async_setup(self) -> None:
+        """Connect to a hub that pushes changes."""
+        if not self.hub.supports_push:
+            # The K1 connects when the first command is sent
+            return
+        try:
+            await self.hub.connect()
+        except HubError as err:
+            raise self._update_failed(err) from err
+        # Release the shared socket if the setup fails
+        self.config_entry.async_on_unload(self.async_disconnect)
+        self._stop_listening = self.hub.add_listener(self._async_handle_push)
+
+    def _update_failed(self, err: HubError) -> UpdateFailed:
+        """Return the error for a failed update."""
+        return UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="update_failed",
+            translation_placeholders={"error": str(err)},
+        )
+
+    def _add_default_name(self, device_id: int, data: DeviceData) -> None:
+        """Name a K2 device that has no nickname in the app."""
+        if self.hub_type == HUB_K2:
+            data.setdefault(ATTR_NAME, f"Elro device {device_id}")
+
+    @callback
+    def _async_handle_push(self, device_id: int, data: DeviceData) -> None:
+        """Process a change reported by the hub."""
+        if not self.data:
+            return
+        new_device = device_id not in self.data
+        if not new_device and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN:
+            return
+        device = {**self.data.get(device_id, {}), **data}
+        self._add_default_name(device_id, device)
+        self._connector_data[device_id] = copy.deepcopy(device)
+        # Do not use async_set_updated_data, it would postpone the polling
+        # that keeps the session with the hub alive
+        self.data = {**self.data, device_id: device}
+        self.async_update_listeners()
+        if new_device:
+            self._async_signal_new_devices()
+
+    @callback
+    def _async_signal_new_devices(self) -> None:
+        """Let the platforms add entities for new devices."""
+        async_dispatcher_send(
+            self.hass, ELRO_CONNECTS_NEW_DEVICE.format(self.config_entry.entry_id)
         )
 
     async def _async_update_data(self) -> dict[int, DeviceData]:
@@ -88,23 +150,20 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                     # full state update to coordinator device data
                     coordinator_update[device_id] = device_data
 
-        except K1.K1ConnectionError as err:
-            raise UpdateFailed(
-                translation_domain=DOMAIN,
-                translation_key="update_failed",
-                translation_placeholders={"error": str(err)},
-            ) from err
+        except HubError as err:
+            raise self._update_failed(err) from err
 
         if new_devices:
-            async_dispatcher_send(
-                self.hass, ELRO_CONNECTS_NEW_DEVICE.format(self.config_entry.entry_id)
-            )
+            self._async_signal_new_devices()
         return coordinator_update
 
     async def async_device_updated(
         self, event: Event[dr.EventDeviceRegistryUpdatedData]
     ) -> None:
         """Propagate name changes though the connector."""
+        if self.hub_type == HUB_K2:
+            # Renaming is not supported on the K2
+            return
         if (
             event.data["action"] != "update"
             or "name_by_user" not in event.data["changes"]
@@ -132,37 +191,31 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             # The name was reset or not changed
             return
         # The connector supports names up to 15 characters
-        await self.async_command(
-            SET_DEVICE_NAME, device_ID=device_id, device_name=name[:15]
-        )
+        await self.async_command(self.hub.set_name, device_id, name[:15])
 
     async def _async_fetch_connector_data(self) -> None:
-        """Fetch new update from the K1 connector."""
+        """Fetch new update from the connector."""
 
         try:
             async with self._api_lock:
-                new_data = (
-                    await self.api.async_process_command(GET_ALL_EQUIPMENT_STATUS) or {}
-                )
-                update_names = await self.api.async_process_command(GET_DEVICE_NAMES)
-                update_state_data(new_data, update_names)
+                new_data = await self.hub.get_devices()
+                for device_id, data in new_data.items():
+                    self._add_default_name(device_id, data)
                 self._retry_count = 0
                 self._connector_data = new_data
-        except K1.K1ConnectionError as err:
+        except HubError:
             self._retry_count += 1
             if not self._connector_data or self._retry_count >= MAX_RETRIES:
-                raise K1.K1ConnectionError(str(err)) from err
+                raise
 
-    async def async_command(
-        self,
-        command: CommandAttributes,
-        **argv: int | str,
-    ) -> dict[int, DeviceData] | None:
-        """Execute a synchronized command through the K1 connector."""
+    async def async_command[*Ts](
+        self, method: Callable[[*Ts], Awaitable[None]], *args: *Ts
+    ) -> None:
+        """Execute a synchronized command through the hub."""
         async with self._api_lock:
             try:
-                return await self.api.async_process_command(command, **argv)
-            except K1.K1ConnectionError as err:
+                await method(*args)
+            except HubError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key="command_failed",
@@ -170,9 +223,12 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 ) from err
 
     async def async_disconnect(self) -> None:
-        """Disconnect from the K1 connector."""
+        """Disconnect from the connector."""
         async with self._api_lock:
-            await self.api.async_disconnect()
+            if self._stop_listening:
+                self._stop_listening()
+                self._stop_listening = None
+            await self.hub.disconnect()
 
     @property
     def connector_data(self) -> dict[int, DeviceData]:
@@ -181,5 +237,5 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
 
     @property
     def connector_id(self) -> str:
-        """Return the K1 connector ID."""
+        """Return the connector ID."""
         return self._connector_id

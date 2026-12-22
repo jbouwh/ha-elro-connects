@@ -77,6 +77,6 @@ class ElroConnectsEntity(CoordinatorEntity[ElroConnectsCoordinator]):
             manufacturer="Elro",
             model=DEVICE_MODELS.get(device_type, device_type),
             name=self.data.get(ATTR_NAME, None),
-            # Link to K1 connector
+            # Link to the connector
             via_device_id=self.coordinator.hub_device_id,
         )

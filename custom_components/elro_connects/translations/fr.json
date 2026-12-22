@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Type de connecteur",
                     "host": "Nom d'hôte ou adresse IP",
                     "port": "Port",
                     "username": "Nom d'utilisateur",
@@ -19,8 +20,9 @@
                     "api_key": "Clé API"
                 },
                 "data_description": {
-                    "host": "Le nom d'hôte ou l'adresse IP du connecteur K1 sur votre réseau local.",
-                    "port": "Le port UDP du connecteur K1. Le port par défaut 1025 convient dans la plupart des cas.",
+                    "hub_type": "Le modèle du connecteur. La prise en charge du K2 est expérimentale, ne vous y fiez pas pour les alarmes.",
+                    "host": "Le nom d'hôte ou l'adresse IP du connecteur sur votre réseau local.",
+                    "port": "Le port UDP du connecteur. Le port par défaut 1025 convient dans la plupart des cas.",
                     "username": "Facultatif. Le compte de l'application Elro Connects. Il est utilisé uniquement lors de la configuration, pour récupérer l'ID du connecteur et la clé API depuis le cloud.",
                     "password": "Facultatif. Le mot de passe du compte de l'application Elro Connects.",
                     "connector_id": "L'ID du connecteur, qui commence par ST_. Dans l'application Elro Connects, allez dans l'onglet d'accueil, ouvrez les paramètres et sélectionnez le connecteur actuel. Inutile si vous vous connectez avec votre compte.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Type de connecteur",
                     "host": "Nom d'hôte ou adresse IP",
                     "port": "Port",
                     "username": "Nom d'utilisateur",
@@ -37,8 +40,9 @@
                     "api_key": "Clé API"
                 },
                 "data_description": {
-                    "host": "Le nom d'hôte ou l'adresse IP du connecteur K1 sur votre réseau local.",
-                    "port": "Le port UDP du connecteur K1. Le port par défaut 1025 convient dans la plupart des cas.",
+                    "hub_type": "Le modèle du connecteur. La prise en charge du K2 est expérimentale, ne vous y fiez pas pour les alarmes.",
+                    "host": "Le nom d'hôte ou l'adresse IP du connecteur sur votre réseau local.",
+                    "port": "Le port UDP du connecteur. Le port par défaut 1025 convient dans la plupart des cas.",
                     "username": "Facultatif. Le compte de l'application Elro Connects. Il est utilisé uniquement lors de la configuration, pour récupérer l'ID du connecteur et la clé API depuis le cloud.",
                     "password": "Facultatif. Le mot de passe du compte de l'application Elro Connects.",
                     "connector_id": "L'ID du connecteur, qui commence par ST_. Dans l'application Elro Connects, allez dans l'onglet d'accueil, ouvrez les paramètres et sélectionnez le connecteur actuel. Inutile si vous vous connectez avec votre compte.",
@@ -98,10 +102,10 @@
     },
     "exceptions": {
         "command_failed": {
-            "message": "Impossible d'envoyer la commande au connecteur K1 : {error}"
+            "message": "Impossible d'envoyer la commande au connecteur : {error}"
         },
         "update_failed": {
-            "message": "Impossible de récupérer l'état des appareils depuis le connecteur K1 : {error}"
+            "message": "Impossible de récupérer l'état des appareils depuis le connecteur : {error}"
         }
     }
 }

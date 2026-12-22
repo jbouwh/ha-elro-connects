@@ -9,7 +9,7 @@
 # Elro Connects K1
 The Elro Connects integration will allow users to integrate their Elro Connects fire, heat, CO, water, or smoke alarms as a siren entity into Home Assistant. The alarms can be tested (and silenced) through the siren turn on (and turn off) services. The integration discovers entities (automatically) through an Elro Connects K1 connector plug. The entity names assigned in the Elro Connects app will be synced with Home Assistant.
 
-> There is also a K2 connector available, but this K2 connector will not work with this software.
+> Support for the K2 connector (SF50GA) is experimental and not tested on real hardware, do not rely on it for alarms. Choose `K2` as connector type and enter the connector ID. The account, API key and port are not used for a K2. Renaming devices and sockets are not supported on a K2, gas alarms have no test siren, and the Home Assistant host must have UDP port 1025 available.
 
 The integration only supports the Elro Connects K1 connector (SF40GA) mainly sold in Germany, the Netherlands, Belgium and France. The manufactor of this connector is Siterwell, and its products are also sold under the name FamilyWell Smart Security EcoSystem (gateway product GS188A). This integration support the legacy gateway, not the new generation that is working via Tuya using a zigbee gateway.
 The integration is not tested with the Siterwell branded devices, but some user reports indicate this is working too.

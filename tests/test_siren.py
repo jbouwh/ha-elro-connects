@@ -153,7 +153,5 @@ async def test_siren_command_fails(
             siren.DOMAIN, service, {ATTR_ENTITY_ID: entity_id}, blocking=True
         )
     assert exc_info.value.translation_key == "command_failed"
-    assert (
-        str(exc_info.value) == "Could not send the command to the K1 connector: timeout"
-    )
+    assert str(exc_info.value) == "Could not send the command to the connector: timeout"
     assert hass.states.get(entity_id).state == state

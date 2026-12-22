@@ -11,6 +11,7 @@
         "step": {
             "user": {
                 "data": {
+                    "hub_type": "Connector type",
                     "host": "Hostname or IP address",
                     "port": "Port",
                     "username": "Username",
@@ -19,8 +20,9 @@
                     "api_key": "API key"
                 },
                 "data_description": {
-                    "host": "The hostname or IP address of the K1 connector in your local network.",
-                    "port": "The UDP port of the K1 connector. The default port 1025 works in most cases.",
+                    "hub_type": "The model of the connector. K2 support is experimental, do not rely on it for alarms.",
+                    "host": "The hostname or IP address of the connector in your local network.",
+                    "port": "The UDP port of the connector. The default port 1025 works in most cases.",
                     "username": "Optional. The account of the Elro Connects app. It is only used during setup, to get the connector ID and API key from the cloud.",
                     "password": "Optional. The password of the Elro Connects app account.",
                     "connector_id": "The ID of the connector, which starts with ST_. In the Elro Connects app, go to the home tab, open the settings and select current connector. Not needed if you log in with your account.",
@@ -29,6 +31,7 @@
             },
             "reconfigure": {
                 "data": {
+                    "hub_type": "Connector type",
                     "host": "Hostname or IP address",
                     "port": "Port",
                     "username": "Username",
@@ -37,8 +40,9 @@
                     "api_key": "API key"
                 },
                 "data_description": {
-                    "host": "The hostname or IP address of the K1 connector in your local network.",
-                    "port": "The UDP port of the K1 connector. The default port 1025 works in most cases.",
+                    "hub_type": "The model of the connector. K2 support is experimental, do not rely on it for alarms.",
+                    "host": "The hostname or IP address of the connector in your local network.",
+                    "port": "The UDP port of the connector. The default port 1025 works in most cases.",
                     "username": "Optional. The account of the Elro Connects app. It is only used during setup, to get the connector ID and API key from the cloud.",
                     "password": "Optional. The password of the Elro Connects app account.",
                     "connector_id": "The ID of the connector, which starts with ST_. In the Elro Connects app, go to the home tab, open the settings and select current connector. Not needed if you log in with your account.",
@@ -98,10 +102,10 @@
     },
     "exceptions": {
         "command_failed": {
-            "message": "Could not send the command to the K1 connector: {error}"
+            "message": "Could not send the command to the connector: {error}"
         },
         "update_failed": {
-            "message": "Could not get the device states from the K1 connector: {error}"
+            "message": "Could not get the device states from the connector: {error}"
         }
     }
 }
