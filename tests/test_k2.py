@@ -150,6 +150,20 @@ async def test_setup_and_siren(
     mock_k2["disconnect"].assert_called()
 
 
+async def test_no_socket_switch(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test a K2 socket gets no switch, as it cannot be switched."""
+    mock_k2["devices"][4] = replace(
+        mock_k2["devices"][1], sub_id=4, device_type="214", nickname="Plug"
+    )
+
+    await _setup(hass)
+
+    assert hass.states.get("sensor.plug_battery") is not None
+    assert hass.states.async_entity_ids("switch") == []
+
+
 async def test_push_and_rename(
     hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
 ) -> None:

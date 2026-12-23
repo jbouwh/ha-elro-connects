@@ -9,6 +9,7 @@ from homeassistant.components.switch.const import SwitchDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import HUB_K2
 from .coordinator import ElroConnectsConfigEntry
 from .entity import ElroConnectsEntity
 from .helpers import async_set_up_discovery_helper
@@ -33,7 +34,10 @@ async def async_setup_entry(
     config_entry: ElroConnectsConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the sensor platform."""
+    """Set up the switch platform."""
+    # The library cannot switch a socket on a K2
+    if config_entry.runtime_data.hub_type == HUB_K2:
+        return
     async_set_up_discovery_helper(
         hass,
         ElroConnectsSwitch,
