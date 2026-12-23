@@ -2,6 +2,7 @@
 
 from collections.abc import Generator
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
@@ -18,13 +19,19 @@ from homeassistant.const import (
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
     STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.elro_connects.const import (
     CONF_CONNECTOR_ID,
@@ -40,6 +47,10 @@ DATA = {
     CONF_PORT: 1025,
 }
 GATEWAY = "elro.k2.gateway.K2Gateway"
+# Status of a smoke alarm: signal, battery, device state and device value
+NORMAL = "0464AA00"
+ALARM = "04645500"
+UNKNOWN = "0464FE00"
 
 
 def _devices() -> dict[int, SubDevice]:
@@ -71,11 +82,14 @@ def _devices() -> dict[int, SubDevice]:
 def mock_k2() -> Generator[dict[str, Any]]:
     """Mock the communication of the K2 gateway."""
     devices = _devices()
+    callbacks: list[Any] = []
     with (
         patch(f"{GATEWAY}.connect", AsyncMock()) as connect,
         patch(f"{GATEWAY}.disconnect", AsyncMock()) as disconnect,
-        patch(f"{GATEWAY}.activate", AsyncMock(return_value=True)),
-        patch(f"{GATEWAY}.sync_devices", AsyncMock(return_value=devices)),
+        patch(f"{GATEWAY}.activate", AsyncMock(return_value=True)) as activate,
+        patch(f"{GATEWAY}.sync_devices", AsyncMock(return_value=devices)) as sync,
+        patch(f"{GATEWAY}.add_update_callback", callbacks.append),
+        patch(f"{GATEWAY}.remove_update_callback", callbacks.remove),
         patch(f"{GATEWAY}.send_device_action", MagicMock()) as action,
         patch(
             f"{GATEWAY}.activated", new_callable=PropertyMock, return_value=True
@@ -85,6 +99,9 @@ def mock_k2() -> Generator[dict[str, Any]]:
         yield {
             "connect": connect,
             "disconnect": disconnect,
+            "activate": activate,
+            "sync": sync,
+            "callbacks": callbacks,
             "action": action,
             "activated": activated,
             "devices": devices,
@@ -141,7 +158,7 @@ async def test_push_and_rename(
     """Test pushed changes, new devices and that renaming is ignored."""
     await _setup(hass)
     coordinator = k2_entry.runtime_data
-    callback = coordinator.hub.gateway._callbacks[0]
+    callback = mock_k2["callbacks"][0]
     alarm = replace(mock_k2["devices"][1], raw_status="0457BB00")
 
     callback(1, alarm, UpdateSource.PUSH)
@@ -151,7 +168,7 @@ async def test_push_and_rename(
 
     # An unknown state does not overwrite the known state
     state = coordinator.data[1]["device_state"]
-    callback(1, replace(alarm, raw_status="NULL"), UpdateSource.PUSH)
+    callback(1, replace(alarm, raw_status=UNKNOWN), UpdateSource.PUSH)
     assert coordinator.data[1]["device_state"] == state
 
     callback(4, replace(mock_k2["devices"][1], sub_id=4), UpdateSource.PUSH)
@@ -218,18 +235,24 @@ async def test_form(hass: HomeAssistant, mock_k2: dict[str, Any]) -> None:
     mock_k2["connect"].assert_not_called()
 
 
-@pytest.mark.parametrize("missing_id", [True, False])
 async def test_form_cannot_connect(
-    hass: HomeAssistant, mock_k2: dict[str, Any], missing_id: bool
+    hass: HomeAssistant, mock_k2: dict[str, Any]
 ) -> None:
     """Test a K2 connector that cannot be reached."""
-    user_input = dict(DATA)
-    if missing_id:
-        del user_input[CONF_CONNECTOR_ID]
-    else:
-        mock_k2["connect"].side_effect = OSError("in use")
-    result = await _start_flow(hass, user_input)
+    mock_k2["connect"].side_effect = OSError("in use")
+    result = await _start_flow(hass, DATA)
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_form_missing_connector_id(
+    hass: HomeAssistant, mock_k2: dict[str, Any]
+) -> None:
+    """Test the connector ID is required for a K2, also with an account."""
+    user_input = {**DATA, CONF_USERNAME: "user", CONF_PASSWORD: "secret"}
+    del user_input[CONF_CONNECTOR_ID]
+    result = await _start_flow(hass, user_input)
+    assert result["errors"] == {CONF_CONNECTOR_ID: "connector_id_required"}
+    mock_k2["connect"].assert_not_called()
 
 
 @pytest.mark.parametrize("reachable", [True, False])
@@ -258,3 +281,173 @@ async def test_reconfigure(
         assert result["type"] == FlowResultType.FORM
         assert k2_entry.data[CONF_HOST] == "1.1.1.1"
     assert k2_entry.state is config_entries.ConfigEntryState.LOADED
+
+
+async def test_reconfigure_during_setup_retry(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test a pending setup retry is cancelled before testing the connection."""
+    mock_k2["activated"].return_value = False
+    await _setup(hass)
+    assert k2_entry.state is config_entries.ConfigEntryState.SETUP_RETRY
+
+    states: list[config_entries.ConfigEntryState] = []
+    mock_k2["activated"].return_value = True
+    mock_k2["connect"].side_effect = lambda: states.append(k2_entry.state)
+    result = await k2_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "1.1.1.2", CONF_PORT: 1025}
+    )
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert states[0] is config_entries.ConfigEntryState.NOT_LOADED
+    assert k2_entry.state is config_entries.ConfigEntryState.LOADED
+
+
+async def test_reconfigure_unload_failed(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test no second connection is opened if the connector cannot be stopped."""
+    await _setup(hass)
+    mock_k2["connect"].reset_mock()
+    user_input = {CONF_HOST: "1.1.1.2", CONF_PORT: 1025}
+
+    with patch.object(
+        hass.config_entries, "async_unload_platforms", return_value=False
+    ):
+        # The second attempt finds an entry that cannot be unloaded anymore
+        for _ in range(2):
+            result = await k2_entry.start_reconfigure_flow(hass)
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], user_input
+            )
+            await hass.async_block_till_done()
+            assert result["type"] == FlowResultType.ABORT
+            assert result["reason"] == "unload_failed"
+
+    assert k2_entry.state is config_entries.ConfigEntryState.FAILED_UNLOAD
+    assert k2_entry.data[CONF_HOST] == "1.1.1.1"
+    mock_k2["connect"].assert_not_called()
+
+
+async def test_device_joins_during_poll(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    mock_k2: dict[str, Any],
+    k2_entry: MockConfigEntry,
+) -> None:
+    """Test a device that is pushed while polling is kept."""
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    devices = mock_k2["devices"]
+
+    async def _sync() -> dict[int, SubDevice]:
+        # The device is not part of the poll result
+        snapshot = dict(devices)
+        mock_k2["callbacks"][0](4, replace(devices[1], sub_id=4), UpdateSource.PUSH)
+        return snapshot
+
+    mock_k2["sync"].side_effect = _sync
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert 4 in coordinator.data
+    assert hass.states.get("binary_sensor.elro_device_4").state == STATE_OFF
+    assert "Unexpected error updating listener" not in caplog.text
+
+
+async def test_offline(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test an offline device is unavailable and keeps its other values."""
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    callback = mock_k2["callbacks"][0]
+    devices = mock_k2["devices"]
+    entity_id = "binary_sensor.elro_device_1"
+    battery = coordinator.data[1]["battery"]
+    offline = replace(devices[1], raw_status="NULL")
+
+    callback(1, offline, UpdateSource.PUSH)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    assert coordinator.data[1]["battery"] == battery
+
+    callback(1, devices[1], UpdateSource.PUSH)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_OFF
+
+    # Also when the poll result has no status
+    devices[1] = offline
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    assert coordinator.data[1]["battery"] == battery
+
+
+async def test_push_after_failed_polls(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test a pushed alarm is shown when polling failed."""
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    entity_id = "binary_sensor.elro_device_1"
+
+    mock_k2["activate"].return_value = False
+    for _ in range(3):
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+
+    alarm = replace(mock_k2["devices"][1], raw_status=ALARM)
+    mock_k2["callbacks"][0](1, alarm, UpdateSource.PUSH)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_ON
+
+
+async def test_empty_connector(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test the first device that is paired to an empty connector."""
+    device = mock_k2["devices"][1]
+    mock_k2["devices"].clear()
+    await _setup(hass)
+    mock_k2["sync"].reset_mock()
+
+    # The session is kept alive without entities
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    mock_k2["sync"].assert_called()
+
+    mock_k2["callbacks"][0](1, device, UpdateSource.PUSH)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.elro_device_1").state == STATE_OFF
+
+
+async def test_late_measurements(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test measurement entities are added when the readings arrive."""
+    devices = mock_k2["devices"]
+    devices[3] = replace(
+        devices[3], co2_ppm=None, temperature_c=None, humidity_pct=None
+    )
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    co2 = "sensor.elro_device_3_carbon_dioxide"
+    temperature = "sensor.elro_device_3_temperature"
+    assert hass.states.get(co2) is None
+    assert hass.states.get(temperature) is None
+
+    # Pushed reading
+    pushed = replace(devices[3], co2_ppm=600)
+    mock_k2["callbacks"][0](3, pushed, UpdateSource.PUSH)
+    await hass.async_block_till_done()
+    assert hass.states.get(co2).state == "600"
+
+    # Polled reading
+    devices[3] = replace(pushed, temperature_c=21)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(temperature).state == "21"

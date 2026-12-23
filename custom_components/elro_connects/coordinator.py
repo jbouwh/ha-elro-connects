@@ -7,7 +7,13 @@ from datetime import timedelta
 import logging
 from typing import Any
 
-from elro.device import ATTR_DEVICE_STATE, ATTR_NAME, STATE_UNKNOWN
+from elro.device import (
+    ATTR_DEVICE_STATE,
+    ATTR_NAME,
+    ATTR_SIGNAL,
+    STATE_OFFLINE,
+    STATE_UNKNOWN,
+)
 from elro.hub import ElroHub, HubError
 from elro.k1.hub import K1Hub
 from elro.k2.hub import K2Hub
@@ -88,6 +94,8 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         # Release the shared socket if the setup fails
         self.config_entry.async_on_unload(self.async_disconnect)
         self._stop_listening = self.hub.add_listener(self._async_handle_push)
+        # Keep polling, also without entities, to keep the session alive
+        self.config_entry.async_on_unload(self.async_add_listener(lambda: None))
 
     def _update_failed(self, err: HubError) -> UpdateFailed:
         """Return the error for a failed update."""
@@ -102,58 +110,82 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         if self.hub_type == HUB_K2:
             data.setdefault(ATTR_NAME, f"Elro device {device_id}")
 
+    def _mark_offline(self, data: DeviceData) -> None:
+        """Report a K2 device without a status as offline."""
+        # An unknown state that comes with a signal level is a real status
+        if (
+            self.hub_type == HUB_K2
+            and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN
+            and ATTR_SIGNAL not in data
+        ):
+            data[ATTR_DEVICE_STATE] = STATE_OFFLINE
+
     @callback
     def _async_handle_push(self, device_id: int, data: DeviceData) -> None:
         """Process a change reported by the hub."""
-        if not self.data:
-            return
+        self._mark_offline(data)
+        if self.data is None:
+            # Not set until the first fetch, which the typing does not reflect
+            return  # type: ignore[unreachable]
         new_device = device_id not in self.data
         if not new_device and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN:
             return
-        device = {**self.data.get(device_id, {}), **data}
+        known = self.data.get(device_id, {})
+        device = {**known, **data}
         self._add_default_name(device_id, device)
         self._connector_data[device_id] = copy.deepcopy(device)
         # Do not use async_set_updated_data, it would postpone the polling
         # that keeps the session with the hub alive
         self.data = {**self.data, device_id: device}
+        # The hub can be reached, also if the last poll failed
+        self.last_update_success = True
+        self.last_exception = None
         self.async_update_listeners()
-        if new_device:
+        if new_device or device.keys() - known.keys():
             self._async_signal_new_devices()
 
     @callback
     def _async_signal_new_devices(self) -> None:
-        """Let the platforms add entities for new devices."""
+        """Let the platforms add entities for new devices and attributes."""
         async_dispatcher_send(
             self.hass, ELRO_CONNECTS_NEW_DEVICE.format(self.config_entry.entry_id)
         )
 
     async def _async_update_data(self) -> dict[int, DeviceData]:
         """Update coordinator data via API."""
-        # get state from coordinator cash in case the current state is unknown
-        coordinator_update: dict[int, DeviceData] = copy.deepcopy(self.data or {})
-        new_devices = False
+        new_entities = False
         try:
             await self._async_fetch_connector_data()
-            device_update = copy.deepcopy(self._connector_data)
-            for device_id, device_data in device_update.items():
-                if ATTR_DEVICE_STATE not in device_data:
-                    # No valid device state, do not update
-                    continue
-                if device_id not in coordinator_update:
-                    # new device discovered
-                    new_devices = True
-                    coordinator_update[device_id] = device_data
-                elif device_data[ATTR_DEVICE_STATE] == STATE_UNKNOWN:
-                    # do not process unknown state updates
-                    continue
-                else:
-                    # full state update to coordinator device data
-                    coordinator_update[device_id] = device_data
-
         except HubError as err:
             raise self._update_failed(err) from err
 
-        if new_devices:
+        # get state from coordinator cash in case the current state is unknown,
+        # copy it after the fetch to keep a device that joined in the meantime
+        coordinator_update: dict[int, DeviceData] = copy.deepcopy(self.data or {})
+        device_update = copy.deepcopy(self._connector_data)
+        for device_id, device_data in device_update.items():
+            if ATTR_DEVICE_STATE not in device_data:
+                # No valid device state, do not update
+                continue
+            if device_id not in coordinator_update:
+                # new device discovered
+                new_entities = True
+                coordinator_update[device_id] = device_data
+                continue
+            if device_data[ATTR_DEVICE_STATE] == STATE_UNKNOWN:
+                # do not process unknown state updates
+                continue
+            known = coordinator_update[device_id]
+            if device_data.keys() - known.keys():
+                new_entities = True
+            if device_data[ATTR_DEVICE_STATE] == STATE_OFFLINE:
+                # An offline device can report less, keep the last values
+                coordinator_update[device_id] = {**known, **device_data}
+            else:
+                # full state update to coordinator device data
+                coordinator_update[device_id] = device_data
+
+        if new_entities:
             self._async_signal_new_devices()
         return coordinator_update
 
@@ -200,6 +232,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             async with self._api_lock:
                 new_data = await self.hub.get_devices()
                 for device_id, data in new_data.items():
+                    self._mark_offline(data)
                     self._add_default_name(device_id, data)
                 self._retry_count = 0
                 self._connector_data = new_data
