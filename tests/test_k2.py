@@ -1,5 +1,6 @@
 """Test the experimental K2 support."""
 
+import asyncio
 from collections.abc import Generator
 from dataclasses import replace
 from datetime import timedelta
@@ -168,8 +169,9 @@ async def test_push_and_rename(
 
     # An unknown state does not overwrite the known state
     state = coordinator.data[1]["device_state"]
-    callback(1, replace(alarm, raw_status=UNKNOWN), UpdateSource.PUSH)
+    callback(1, replace(alarm, raw_status="0432FE00"), UpdateSource.PUSH)
     assert coordinator.data[1]["device_state"] == state
+    assert coordinator.data[1]["battery"] == 50
 
     callback(4, replace(mock_k2["devices"][1], sub_id=4), UpdateSource.PUSH)
     await hass.async_block_till_done()
@@ -252,6 +254,13 @@ async def test_form_missing_connector_id(
     del user_input[CONF_CONNECTOR_ID]
     result = await _start_flow(hass, user_input)
     assert result["errors"] == {CONF_CONNECTOR_ID: "connector_id_required"}
+    # The entered values are kept
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
+    assert suggested[CONF_HOST] == "1.1.1.1"
     mock_k2["connect"].assert_not_called()
 
 
@@ -404,6 +413,59 @@ async def test_push_after_failed_polls(
     mock_k2["callbacks"][0](1, alarm, UpdateSource.PUSH)
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == STATE_ON
+
+    # The count of failed polls starts again
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == STATE_ON
+
+
+async def test_readings_with_unknown_state(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test the readings of a report without a known state are used."""
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    devices = mock_k2["devices"]
+    state = coordinator.data[3]["device_state"]
+    entity_id = "sensor.elro_device_3_carbon_dioxide"
+
+    mock_k2["callbacks"][0](
+        3, replace(devices[3], raw_status=UNKNOWN, co2_ppm=600), UpdateSource.PUSH
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "600"
+
+    devices[3] = replace(devices[3], raw_status=UNKNOWN, co2_ppm=700)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "700"
+    assert coordinator.data[3]["device_state"] == state
+
+
+async def test_reconfigure_waits_for_a_busy_entry(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test reconfiguring waits for a running setup or reload."""
+    await _setup(hass)
+    result = await k2_entry.start_reconfigure_flow(hass)
+
+    await k2_entry.setup_lock.acquire()
+    k2_entry.mock_state(hass, config_entries.ConfigEntryState.SETUP_IN_PROGRESS)
+    flow = hass.async_create_task(
+        hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_HOST: "1.1.1.2", CONF_PORT: 1025}
+        )
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert not flow.done()
+
+    k2_entry.mock_state(hass, config_entries.ConfigEntryState.LOADED)
+    k2_entry.setup_lock.release()
+    result = await flow
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
 
 
 async def test_empty_connector(

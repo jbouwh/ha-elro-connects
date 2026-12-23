@@ -16,7 +16,7 @@ from homeassistant.const import (
     CONF_PORT,
     CONF_USERNAME,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
@@ -177,10 +177,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input.get(CONF_HUB_TYPE) == HUB_K2:
             if not user_input.get(CONF_CONNECTOR_ID):
                 # Only the K1 can get the connector ID with the account
-                return self.async_show_form(
-                    step_id="user",
-                    data_schema=ELRO_CONNECTS_DATA_SCHEMA,
-                    errors={CONF_CONNECTOR_ID: "connector_id_required"},
+                return self._show_user_form(
+                    user_input, {CONF_CONNECTOR_ID: "connector_id_required"}
                 )
             # A connection test would take over the messages of a configured
             # connector with the same ID, so abort before testing
@@ -200,8 +198,19 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title = TITLES[info.get(CONF_HUB_TYPE, HUB_K1)]
             return self.async_create_entry(title=title, data=info)
 
+        return self._show_user_form(user_input, errors)
+
+    @callback
+    def _show_user_form(
+        self, user_input: dict[str, Any], errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        """Show the form again, with the entered values."""
         return self.async_show_form(
-            step_id="user", data_schema=ELRO_CONNECTS_DATA_SCHEMA, errors=errors
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                ELRO_CONNECTS_DATA_SCHEMA, user_input
+            ),
+            errors=errors,
         )
 
     async def async_step_reconfigure(
@@ -219,7 +228,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if hub_type == HUB_K2:
                 user_input[CONF_HUB_TYPE] = HUB_K2
                 # A K2 connector accepts one listener, so stop it while testing.
-                # This also cancels a pending setup retry.
+                # This also cancels a pending setup retry. Let a running setup or
+                # reload finish first, the entry cannot be unloaded while busy.
+                async with entry.setup_lock:
+                    pass
                 if not entry.state.recoverable or not (
                     await self.hass.config_entries.async_unload(entry.entry_id)
                 ):

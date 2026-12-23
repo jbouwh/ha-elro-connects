@@ -129,7 +129,8 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             return  # type: ignore[unreachable]
         new_device = device_id not in self.data
         if not new_device and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN:
-            return
+            # Keep the known state, but take the other values
+            data = {k: v for k, v in data.items() if k != ATTR_DEVICE_STATE}
         known = self.data.get(device_id, {})
         device = {**known, **data}
         self._add_default_name(device_id, device)
@@ -138,7 +139,10 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         # that keeps the session with the hub alive
         self.data = {**self.data, device_id: device}
         # The hub can be reached, also if the last poll failed
-        self.last_update_success = True
+        self._retry_count = 0
+        if not self.last_update_success:
+            _LOGGER.info("Fetching %s data recovered", self.name)
+            self.last_update_success = True
         self.last_exception = None
         self.async_update_listeners()
         if new_device or device.keys() - known.keys():
@@ -172,14 +176,15 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 new_entities = True
                 coordinator_update[device_id] = device_data
                 continue
-            if device_data[ATTR_DEVICE_STATE] == STATE_UNKNOWN:
-                # do not process unknown state updates
-                continue
             known = coordinator_update[device_id]
             if device_data.keys() - known.keys():
                 new_entities = True
-            if device_data[ATTR_DEVICE_STATE] == STATE_OFFLINE:
-                # An offline device can report less, keep the last values
+            state = device_data[ATTR_DEVICE_STATE]
+            if state == STATE_UNKNOWN:
+                # Keep the known state, but take the other values
+                del device_data[ATTR_DEVICE_STATE]
+            if state in (STATE_UNKNOWN, STATE_OFFLINE):
+                # Such a report can have fewer values, keep the last ones
                 coordinator_update[device_id] = {**known, **device_data}
             else:
                 # full state update to coordinator device data
