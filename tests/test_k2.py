@@ -366,6 +366,53 @@ async def test_device_joins_during_poll(
     assert "Unexpected error updating listener" not in caplog.text
 
 
+async def test_first_device_joins_during_poll(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test the first device of an empty connector survives a failed poll."""
+    device = mock_k2["devices"][1]
+    mock_k2["devices"].clear()
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+
+    async def _sync() -> dict[int, SubDevice]:
+        mock_k2["callbacks"][0](1, device, UpdateSource.PUSH)
+        return {}
+
+    mock_k2["sync"].side_effect = _sync
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert 1 in coordinator.connector_data
+
+    mock_k2["activate"].return_value = False
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.elro_device_1").state == STATE_OFF
+
+
+@pytest.mark.parametrize("push", [True, False])
+async def test_unknown_state_after_offline(
+    hass: HomeAssistant,
+    mock_k2: dict[str, Any],
+    k2_entry: MockConfigEntry,
+    push: bool,
+) -> None:
+    """Test a device that reports again is not offline anymore."""
+    await _setup(hass)
+    coordinator = k2_entry.runtime_data
+    devices = mock_k2["devices"]
+    entity_id = "binary_sensor.elro_device_1"
+
+    for raw_status, available in (("NULL", False), (UNKNOWN, True)):
+        devices[1] = replace(devices[1], raw_status=raw_status)
+        if push:
+            mock_k2["callbacks"][0](1, devices[1], UpdateSource.PUSH)
+        else:
+            await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert (hass.states.get(entity_id).state != STATE_UNAVAILABLE) is available
+
+
 async def test_offline(
     hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
 ) -> None:

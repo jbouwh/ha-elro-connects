@@ -120,6 +120,15 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         ):
             data[ATTR_DEVICE_STATE] = STATE_OFFLINE
 
+    def _keeps_state(self, known: DeviceData, data: DeviceData) -> bool:
+        """Return if a report does not change the known state."""
+        if data.get(ATTR_DEVICE_STATE) != STATE_UNKNOWN:
+            return False
+        # A K2 device that reports again is not offline anymore
+        return not (
+            self.hub_type == HUB_K2 and known.get(ATTR_DEVICE_STATE) == STATE_OFFLINE
+        )
+
     @callback
     def _async_handle_push(self, device_id: int, data: DeviceData) -> None:
         """Process a change reported by the hub."""
@@ -128,10 +137,10 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             # Not set until the first fetch, which the typing does not reflect
             return  # type: ignore[unreachable]
         new_device = device_id not in self.data
-        if not new_device and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN:
+        known = self.data.get(device_id, {})
+        if not new_device and self._keeps_state(known, data):
             # Keep the known state, but take the other values
             data = {k: v for k, v in data.items() if k != ATTR_DEVICE_STATE}
-        known = self.data.get(device_id, {})
         device = {**known, **data}
         self._add_default_name(device_id, device)
         self._connector_data[device_id] = copy.deepcopy(device)
@@ -158,6 +167,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
     async def _async_update_data(self) -> dict[int, DeviceData]:
         """Update coordinator data via API."""
         new_entities = False
+        known_devices = set(self.data or {})
         try:
             await self._async_fetch_connector_data()
         except HubError as err:
@@ -166,6 +176,11 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         # get state from coordinator cash in case the current state is unknown,
         # copy it after the fetch to keep a device that joined in the meantime
         coordinator_update: dict[int, DeviceData] = copy.deepcopy(self.data or {})
+        # A device that joined while polling is not in the poll result
+        for device_id in coordinator_update.keys() - known_devices:
+            self._connector_data.setdefault(
+                device_id, copy.deepcopy(coordinator_update[device_id])
+            )
         device_update = copy.deepcopy(self._connector_data)
         for device_id, device_data in device_update.items():
             if ATTR_DEVICE_STATE not in device_data:
@@ -180,7 +195,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             if device_data.keys() - known.keys():
                 new_entities = True
             state = device_data[ATTR_DEVICE_STATE]
-            if state == STATE_UNKNOWN:
+            if self._keeps_state(known, device_data):
                 # Keep the known state, but take the other values
                 del device_data[ATTR_DEVICE_STATE]
             if state in (STATE_UNKNOWN, STATE_OFFLINE):
