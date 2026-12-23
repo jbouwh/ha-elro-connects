@@ -109,7 +109,9 @@ async def async_validate_k2_input(data: dict[str, Any]) -> dict[str, Any]:
         await hub.connect()
     except HubError as err:
         raise CannotConnect from err
-    await hub.disconnect()
+    finally:
+        # Also when the test is cancelled, or the port stays open
+        await hub.disconnect()
     # The local K2 protocol does not use the account or an API key
     unused = (CONF_USERNAME, CONF_PASSWORD, CONF_API_KEY)
     return {key: value for key, value in data.items() if key not in unused}
@@ -238,6 +240,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="unload_failed")
             else:
                 user_input.pop(CONF_HUB_TYPE, None)
+            info = None
             try:
                 info = await async_validate_input(self.hass, user_input)
             except CannotConnect:
@@ -245,11 +248,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception:  # pylint: disable=broad-except
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
-            else:
+            finally:
+                # Restore the connector that was stopped for the test, also when
+                # the test is cancelled
+                if info is None and hub_type == HUB_K2:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            if info is not None:
                 return self.async_update_reload_and_abort(entry, data=info)
-            if hub_type == HUB_K2:
-                # Restore the connector that was stopped for the test
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
 
         return self.async_show_form(
             step_id="reconfigure",

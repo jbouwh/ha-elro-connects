@@ -311,6 +311,34 @@ async def test_reconfigure_during_setup_retry(
     assert k2_entry.state is config_entries.ConfigEntryState.LOADED
 
 
+async def test_reconfigure_cancelled(
+    hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
+) -> None:
+    """Test the connector is loaded again when the connection test is cancelled."""
+    await _setup(hass)
+    result = await k2_entry.start_reconfigure_flow(hass)
+    calls: list[str] = []
+    mock_k2["disconnect"].side_effect = lambda: calls.append("disconnect")
+
+    def connect() -> None:
+        calls.append("connect")
+        if calls.count("connect") == 1:
+            raise asyncio.CancelledError
+
+    mock_k2["connect"].side_effect = connect
+
+    with pytest.raises(asyncio.CancelledError):
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_HOST: "1.1.1.2", CONF_PORT: 1025}
+        )
+    await hass.async_block_till_done()
+
+    assert k2_entry.data[CONF_HOST] == "1.1.1.1"
+    assert k2_entry.state is config_entries.ConfigEntryState.LOADED
+    # The cancelled test releases the port before the entry is loaded again
+    assert calls[calls.index("connect") :] == ["connect", "disconnect", "connect"]
+
+
 async def test_reconfigure_unload_failed(
     hass: HomeAssistant, mock_k2: dict[str, Any], k2_entry: MockConfigEntry
 ) -> None:
