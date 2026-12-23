@@ -169,8 +169,10 @@ Test with the latest [pre-release][releases], also with a K1. Pre-releases are n
 
 1. Go to `Settings` -> `Devices & services` -> `Marketplace` and open the device page of Elro Connects. On Home Assistant 2026.10 this is the device page in HACS.
 2. Enable the `Pre-release` entity, which is disabled by default, and turn on the switch.
-3. In the Marketplace (or HACS), open Elro Connects, choose `Install another version` (HACS: `Redownload`) from the three dots menu and select the pre-release.
+3. Go to `Settings` -> `Marketplace` (or open HACS in the sidebar), open Elro Connects, choose `Install another version` (HACS: `Redownload`) from the three dots menu and select the pre-release.
 4. Restart Home Assistant.
+
+With a [manual installation](#manual), download the source code of the pre-release from the [releases][releases] page, replace your `custom_components/elro_connects` folder with the one in the archive and restart Home Assistant.
 
 Testing an alarm makes it sound, so warn the people around you first.
 
