@@ -11,7 +11,7 @@
 # Elro Connects K1
 The Elro Connects integration will allow users to integrate their Elro Connects fire, heat, CO, gas, water, or smoke alarms, door/window sensors, temperature sensors and sockets into Home Assistant. Each alarm is represented by a binary sensor, the main entity of the device, to use in automations. A diagnostic siren entity can be used to test (turn on) and silence (turn off) the alarm. The integration discovers entities (automatically) through an Elro Connects K1 connector plug. The entity names assigned in the Elro Connects app will be synced with Home Assistant.
 
-> Support for the K2 connector (SF50GA) is experimental and not tested on real hardware, do not rely on it for alarms. Choose `K2` as connector type and enter the connector ID. The account, API key and port are not used for a K2. Renaming devices and sockets are not supported on a K2, gas alarms have no test siren, and the Home Assistant host must have UDP port 1025 available.
+> Support for the K2 connector (SF50GA) is experimental and not tested on real hardware, do not rely on it for alarms. Choose `K2` as connector type and enter the connector ID. The account, API key and port are not used for a K2. Renaming devices and sockets are not supported on a K2, gas alarms have no test siren, and the Home Assistant host must have UDP port 1025 available. You can [help testing](#help-testing).
 
 The integration only supports the Elro Connects K1 connector (SF40GA) mainly sold in Germany, the Netherlands, Belgium and France. The manufacturer of this connector is Siterwell, and its products are also sold under the name FamilyWell Smart Security EcoSystem (gateway product GS188A). This integration supports the legacy gateway, not the new generation that is working via Tuya using a zigbee gateway.
 The integration is not tested with the Siterwell branded devices, but some user reports indicate this is working too.
@@ -160,6 +160,24 @@ To change the host, port or credentials later, select `Reconfigure` in the menu 
   ```
 
 - When opening an [issue](https://github.com/jbouwh/ha-elro-connects/issues), please attach the diagnostics: open the integration entry, select the menu (⋮) and select `Download diagnostics`. Credentials and the API key are removed, and the MAC address of the connector is masked.
+
+## Help testing
+
+Not every detector and connector could be tested on real hardware, so test results are very welcome, also when everything works. The K2 support in particular is experimental. If the connector type `K2` is not offered when you add the integration, install the latest [pre-release][releases].
+
+Testing an alarm makes it sound, so warn the people around you first.
+
+Scenario | Connector | What to check
+-- | -- | --
+Upgrade an existing installation | K1 | The entities keep their entity IDs, the sensors are updated, and the log shows no errors.
+Add the integration | K2, and other compatible gateways | Setup succeeds and all devices show up.
+Test alarm | K1 and K2 | Turn the `Test alarm` siren of each detector on and off. Does the detector sound, and is it silenced again? Please report the model of each detector, also when it stays silent. Older smoke alarms are of special interest.
+Test button on a detector | K1 and K2 | Which state does the `device state` sensor show, does it return to `normal`, and how long does that take?
+Readings | K1 and K2 | Do battery, signal, door/window, temperature, humidity and CO2 values match the app of the connector?
+Connection loss | K1 and K2 | Unplug the connector. The entities become unavailable, and recover after plugging it in again.
+Rename a device, switch a socket | K1 | The new name shows up in the app, and the socket switches.
+
+Report your results in an [issue](https://github.com/jbouwh/ha-elro-connects/issues), with the model of the connector and the detectors, and attach the diagnostics (see [Troubleshooting](#troubleshooting)). When you also attach debug logs, remove your connector ID and API key from them first.
 
 ## Removing devices
 
