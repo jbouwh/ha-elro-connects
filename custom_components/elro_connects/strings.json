@@ -17,7 +17,7 @@
           "port": "The UDP port of the connector. The default port 1025 works in most cases.",
           "username": "Optional. The account of the Elro Connects app. It is only used during setup, to get the connector ID and API key from the cloud.",
           "password": "Optional. The password of the Elro Connects app account.",
-          "connector_id": "The ID of the connector, which starts with ST_. In the Elro Connects app, go to the home tab, open the settings and select current connector. Not needed if you log in with your account.",
+          "connector_id": "The ID of the connector, which starts with ST_. In the Elro Connects app, go to the home tab, open the settings and select current connector. Always required for a K2 connector. A K1 connector does not need it if you log in with your account.",
           "api_key": "Optional. Only needed if the connector does not provide the key locally. It is filled in automatically if you log in with your account."
         }
       },
@@ -44,11 +44,13 @@
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "connector_id_required": "The connector ID is required for a K2 connector"
     },
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]"
+      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]",
+      "unload_failed": "Could not stop the running connector. Restart Home Assistant and try again."
     }
   },
   "entity": {

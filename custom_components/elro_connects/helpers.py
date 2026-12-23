@@ -27,7 +27,7 @@ def async_set_up_discovery_helper(
     If the device type matches, all descriptions for that type are added,
     otherwise the descriptions of each matching attribute are added.
     """
-    current: set[int] = set()
+    current: set[tuple[int, str]] = set()
 
     @callback
     def _async_add_entities() -> None:
@@ -37,26 +37,22 @@ def async_set_up_discovery_helper(
             return
         new_items: list[ElroConnectsEntity] = []
         for device_id, attributes in device_data.items():
-            # description
-            if device_id in current:
-                continue
             if ATTR_DEVICE_TYPE not in attributes:
                 # Skip a data update if there is no device type attribute provided
                 continue
-            # Ensure we only add entities once
-            current.add(device_id)
             device_type = attributes[ATTR_DEVICE_TYPE]
-            if device_type in descriptions:
-                new_items.extend(
-                    entity_class(coordinator, device_id, description)
-                    for description in descriptions[device_type]
-                )
-            else:
-                new_items.extend(
-                    entity_class(coordinator, device_id, description)
-                    for attribute in attributes
-                    for description in descriptions.get(attribute, ())
-                )
+            matching = descriptions.get(device_type) or tuple(
+                description
+                for attribute in attributes
+                for description in descriptions.get(attribute, ())
+            )
+            for description in matching:
+                # Ensure we only add entities once, attributes such as a
+                # measurement can show up after the device
+                if (device_id, description.key) in current:
+                    continue
+                current.add((device_id, description.key))
+                new_items.append(entity_class(coordinator, device_id, description))
 
         async_add_entities(new_items)
 
