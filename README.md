@@ -159,7 +159,7 @@ To change the host, port or credentials later, select `Reconfigure` in the menu 
       elro: debug
   ```
 
-- When opening an [issue](https://github.com/jbouwh/ha-elro-connects/issues), please attach the diagnostics: open the integration entry, select the menu (⋮) and select `Download diagnostics`. Credentials and the API key are removed, and the MAC address of the connector is masked.
+- When opening an [issue](https://github.com/jbouwh/ha-elro-connects/issues), please attach the diagnostics: open the integration entry, select the menu (⋮) and select `Download diagnostics`. Credentials and the API key are removed, and the MAC address of the connector is masked. The names, types and current states of your devices are included, so check the file before you attach it.
 
 ## Help testing
 
@@ -171,13 +171,13 @@ Scenario | Connector | What to check
 -- | -- | --
 Upgrade an existing installation | K1 | The entities keep their entity IDs, the sensors are updated, and the log shows no errors.
 Add the integration | K2, and other compatible gateways | Setup succeeds and all devices show up.
-Test alarm | K1 and K2 | Turn the `Test alarm` siren of each detector on and off. Does the detector sound, and is it silenced again? Please report the model of each detector, also when it stays silent. Older smoke alarms are of special interest.
+Test alarm | K1 and K2 | Turn the `Test alarm` siren on and off for each smoke, fire, heat, CO and water alarm. Gas alarms and other sensors have no siren. Does the detector sound, and is it silenced again? Please report the model of each detector, also when it stays silent. Older smoke alarms are of special interest.
 Test button on a detector | K1 and K2 | Which state does the `device state` sensor show, does it return to `normal`, and how long does that take?
-Readings | K1 and K2 | Do battery, signal, door/window, temperature, humidity and CO2 values match the app of the connector?
+Readings | K1 and K2 | Do battery, signal, door/window, temperature and humidity values match the app of the connector? Enable the `signal` sensor first, it is disabled by default. CO2 is only reported by the CO2 detector of a K2.
 Connection loss | K1 and K2 | Unplug the connector. The entities become unavailable, and recover after plugging it in again.
 Rename a device, switch a socket | K1 | The new name shows up in the app, and the socket switches.
 
-Report your results in an [issue](https://github.com/jbouwh/ha-elro-connects/issues), with the model of the connector and the detectors, and attach the diagnostics (see [Troubleshooting](#troubleshooting)). When you also attach debug logs, remove your connector ID and API key from them first.
+Report your results in an [issue](https://github.com/jbouwh/ha-elro-connects/issues), with the model of the connector and the detectors, and attach the diagnostics (see [Troubleshooting](#troubleshooting)). Issues are public, so check the files before you attach them. The diagnostics and the debug logs show the names, types and current states of your devices, such as open doors and windows and active alarms. Remove what you do not want to share, and remove your connector ID and API key from debug logs.
 
 ## Removing devices
 
