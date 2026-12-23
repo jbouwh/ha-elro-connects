@@ -238,6 +238,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="unload_failed")
             else:
                 user_input.pop(CONF_HUB_TYPE, None)
+            info = None
             try:
                 info = await async_validate_input(self.hass, user_input)
             except CannotConnect:
@@ -245,11 +246,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception:  # pylint: disable=broad-except
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
-            else:
+            finally:
+                # Restore the connector that was stopped for the test, also when
+                # the test is cancelled
+                if info is None and hub_type == HUB_K2:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            if info is not None:
                 return self.async_update_reload_and_abort(entry, data=info)
-            if hub_type == HUB_K2:
-                # Restore the connector that was stopped for the test
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
 
         return self.async_show_form(
             step_id="reconfigure",
