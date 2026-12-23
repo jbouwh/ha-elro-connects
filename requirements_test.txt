@@ -13,7 +13,7 @@ homeassistant==2026.12.1
 # Same versions as the Home Assistant bluetooth integration, the test fixtures
 # of pytest-homeassistant patch them
 bluetooth-auto-recovery==1.6.4
-habluetooth==7.2.1
+habluetooth==7.2.2
 
 pytest-homeassistant==2026.12.1
 
