@@ -8,7 +8,7 @@ from elro.hub import HubError
 from elro.k1.api import K1
 from elro.k2.hub import K2Hub
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntryState, ConfigFlowResult
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import (
     CONF_API_KEY,
     CONF_HOST,
@@ -16,7 +16,7 @@ from homeassistant.const import (
     CONF_PORT,
     CONF_USERNAME,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
@@ -104,8 +104,6 @@ class K1ConnectionTest:
 
 async def async_validate_k2_input(data: dict[str, Any]) -> dict[str, Any]:
     """Validate the user input allows us to connect to a K2 connector."""
-    if CONF_CONNECTOR_ID not in data:
-        raise CannotConnect
     hub = K2Hub(data[CONF_HOST], data[CONF_CONNECTOR_ID])
     try:
         await hub.connect()
@@ -176,7 +174,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         errors = {}
 
-        if user_input.get(CONF_HUB_TYPE) == HUB_K2 and CONF_CONNECTOR_ID in user_input:
+        if user_input.get(CONF_HUB_TYPE) == HUB_K2:
+            if not user_input.get(CONF_CONNECTOR_ID):
+                # Only the K1 can get the connector ID with the account
+                return self._show_user_form(
+                    user_input, {CONF_CONNECTOR_ID: "connector_id_required"}
+                )
             # A connection test would take over the messages of a configured
             # connector with the same ID, so abort before testing
             await self.async_set_unique_id(user_input[CONF_CONNECTOR_ID])
@@ -195,8 +198,19 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title = TITLES[info.get(CONF_HUB_TYPE, HUB_K1)]
             return self.async_create_entry(title=title, data=info)
 
+        return self._show_user_form(user_input, errors)
+
+    @callback
+    def _show_user_form(
+        self, user_input: dict[str, Any], errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        """Show the form again, with the entered values."""
         return self.async_show_form(
-            step_id="user", data_schema=ELRO_CONNECTS_DATA_SCHEMA, errors=errors
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                ELRO_CONNECTS_DATA_SCHEMA, user_input
+            ),
+            errors=errors,
         )
 
     async def async_step_reconfigure(
@@ -213,9 +227,15 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             hub_type = entry.data.get(CONF_HUB_TYPE, HUB_K1)
             if hub_type == HUB_K2:
                 user_input[CONF_HUB_TYPE] = HUB_K2
-                # A K2 connector accepts one listener, so stop it while testing
-                if entry.state is ConfigEntryState.LOADED:
+                # A K2 connector accepts one listener, so stop it while testing.
+                # This also cancels a pending setup retry. Let a running setup or
+                # reload finish first, the entry cannot be unloaded while busy.
+                async with entry.setup_lock:
+                    pass
+                if not entry.state.recoverable or not (
                     await self.hass.config_entries.async_unload(entry.entry_id)
+                ):
+                    return self.async_abort(reason="unload_failed")
             else:
                 user_input.pop(CONF_HUB_TYPE, None)
             try:

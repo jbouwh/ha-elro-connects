@@ -2,11 +2,13 @@
     "config": {
         "abort": {
             "already_configured": "O dispositivo já está configurado",
-            "reconfigure_successful": "A reconfiguração foi bem-sucedida"
+            "reconfigure_successful": "A reconfiguração foi bem-sucedida",
+            "unload_failed": "Não foi possível parar o conector em execução. Reinicie o Home Assistant e tente novamente."
         },
         "error": {
             "cannot_connect": "Falhou ao conectar",
-            "unknown": "Erro inesperado"
+            "unknown": "Erro inesperado",
+            "connector_id_required": "O ID do conector é obrigatório para um conector K2"
         },
         "step": {
             "user": {
@@ -25,7 +27,7 @@
                     "port": "A porta UDP do conector. A porta predefinida 1025 funciona na maioria dos casos.",
                     "username": "Opcional. A conta da aplicação Elro Connects. Só é utilizada durante a configuração, para obter o ID do conector e a chave API da nuvem.",
                     "password": "Opcional. A palavra-passe da conta da aplicação Elro Connects.",
-                    "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. Não é necessário se iniciar sessão com a sua conta.",
+                    "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. É sempre obrigatório para um conector K2. Um conector K1 não precisa dele se iniciar sessão com a sua conta.",
                     "api_key": "Opcional. Só é necessária se o conector não fornecer a chave localmente. É preenchida automaticamente se iniciar sessão com a sua conta."
                 }
             },
@@ -45,7 +47,7 @@
                     "port": "A porta UDP do conector. A porta predefinida 1025 funciona na maioria dos casos.",
                     "username": "Opcional. A conta da aplicação Elro Connects. Só é utilizada durante a configuração, para obter o ID do conector e a chave API da nuvem.",
                     "password": "Opcional. A palavra-passe da conta da aplicação Elro Connects.",
-                    "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. Não é necessário se iniciar sessão com a sua conta.",
+                    "connector_id": "O ID do conector, que começa por ST_. Na aplicação Elro Connects, abra o separador inicial, abra as definições e selecione o conector atual. É sempre obrigatório para um conector K2. Um conector K1 não precisa dele se iniciar sessão com a sua conta.",
                     "api_key": "Opcional. Só é necessária se o conector não fornecer a chave localmente. É preenchida automaticamente se iniciar sessão com a sua conta."
                 }
             }

@@ -2,11 +2,13 @@
     "config": {
         "abort": {
             "already_configured": "Apparaat is al ingesteld",
-            "reconfigure_successful": "Herconfiguratie was succesvol"
+            "reconfigure_successful": "Herconfiguratie was succesvol",
+            "unload_failed": "De actieve connector kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
         },
         "error": {
             "cannot_connect": "Maken van de verbinding mislukt",
-            "unknown": "Onverwachte fout"
+            "unknown": "Onverwachte fout",
+            "connector_id_required": "Het connector ID is verplicht voor een K2-connector"
         },
         "step": {
             "user": {
@@ -25,7 +27,7 @@
                     "port": "De UDP-poort van de connector. De standaardpoort 1025 werkt in de meeste gevallen.",
                     "username": "Optioneel. Het account van de Elro Connects-app. Wordt alleen tijdens de installatie gebruikt om het connector-ID en de API key uit de cloud op te halen.",
                     "password": "Optioneel. Het wachtwoord van het account van de Elro Connects-app.",
-                    "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Niet nodig als je inlogt met je account.",
+                    "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Altijd verplicht voor een K2-connector. Een K1-connector heeft dit niet nodig als je inlogt met je account.",
                     "api_key": "Optioneel. Alleen nodig als de connector de sleutel niet lokaal geeft. Wordt automatisch ingevuld als je inlogt met je account."
                 }
             },
@@ -45,7 +47,7 @@
                     "port": "De UDP-poort van de connector. De standaardpoort 1025 werkt in de meeste gevallen.",
                     "username": "Optioneel. Het account van de Elro Connects-app. Wordt alleen tijdens de installatie gebruikt om het connector-ID en de API key uit de cloud op te halen.",
                     "password": "Optioneel. Het wachtwoord van het account van de Elro Connects-app.",
-                    "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Niet nodig als je inlogt met je account.",
+                    "connector_id": "Het ID van de connector, dat begint met ST_. Ga in de Elro Connects-app naar het tabblad home, open de instellingen en kies huidige connector. Altijd verplicht voor een K2-connector. Een K1-connector heeft dit niet nodig als je inlogt met je account.",
                     "api_key": "Optioneel. Alleen nodig als de connector de sleutel niet lokaal geeft. Wordt automatisch ingevuld als je inlogt met je account."
                 }
             }
