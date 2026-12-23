@@ -26,6 +26,10 @@ updates:
       - dependency-name: pytest-cov
       - dependency-name: pytest-sugar
       - dependency-name: ruff
+      # Use the same versions as the Home Assistant bluetooth integration,
+      # bumped by hand
+      - dependency-name: bluetooth-auto-recovery
+      - dependency-name: habluetooth
   - package-ecosystem: github-actions
     directory: /
     schedule:
