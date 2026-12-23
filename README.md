@@ -96,8 +96,8 @@ automation:
 
 ### Using HACS
 
-1. Install the [Home Assistant Community Store (HACS)](https://hacs.xyz/docs/use/download/download/).
-2. Search for `Elro Connects` in HACS and download it.
+1. Home Assistant 2026.11 and newer include HACS as `Settings` -> `Marketplace`. On 2026.10, install the [Home Assistant Community Store (HACS)](https://hacs.xyz/docs/use/download/download/) first.
+2. Search for `Elro Connects` in the Marketplace or HACS and download it.
 3. Restart Home Assistant.
 4. Go to `Settings` -> `Devices & services`, select `Add integration` and search for `Elro Connects`.
 
@@ -163,7 +163,16 @@ To change the host, port or credentials later, select `Reconfigure` in the menu 
 
 ## Help testing
 
-Not every detector and connector could be tested on real hardware, so test results are very welcome, also when everything works. The K2 support in particular is experimental. If the connector type `K2` is not offered when you add the integration, install the latest [pre-release][releases].
+Not every detector and connector could be tested on real hardware, so test results are very welcome, also when everything works. The K2 support in particular is experimental.
+
+Test with the latest [pre-release][releases], also with a K1. Pre-releases are not offered by default. The switch for them only exists once the integration is downloaded. If you have not done that yet, first download it and restart Home Assistant (see [Installation](#installation)), but add the integration only after you installed the pre-release, as a K2 is not supported by the stable release:
+
+1. Go to `Settings` -> `Devices & services` -> `Marketplace` and open the device page of Elro Connects. On Home Assistant 2026.10 this is the device page in HACS.
+2. Enable the `Pre-release` entity, which is disabled by default, and turn on the switch.
+3. Go to `Settings` -> `Marketplace` (or open HACS in the sidebar), open Elro Connects, choose `Install another version` (HACS: `Redownload`) from the three dots menu and select the pre-release.
+4. Restart Home Assistant.
+
+With a [manual installation](#manual), download the source code of the pre-release from the [releases][releases] page, replace your `custom_components/elro_connects` folder with the one in the archive and restart Home Assistant.
 
 Testing an alarm makes it sound, so warn the people around you first.
 
