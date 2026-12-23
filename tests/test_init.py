@@ -47,6 +47,24 @@ async def test_setup_integration_no_data(
     await hass.async_block_till_done()
 
 
+async def test_first_device_paired_after_setup(
+    hass: HomeAssistant,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+) -> None:
+    """Test a K1 without devices keeps polling."""
+    mock_k1_connector["result"].return_value = {}
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    assert hass.states.get("siren.beganegrond_test_alarm") is None
+
+    mock_k1_connector["result"].return_value = copy.deepcopy(MOCK_DEVICE_STATUS_DATA)
+    async_fire_time_changed(hass, dt.now() + timedelta(seconds=30))
+    await hass.async_block_till_done()
+
+    assert hass.states.get("siren.beganegrond_test_alarm") is not None
+
+
 async def test_setup_integration_update_fail(
     hass: HomeAssistant,
     caplog,

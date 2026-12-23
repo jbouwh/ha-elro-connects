@@ -83,18 +83,18 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         self._stop_listening: Callable[[], None] | None = None
 
     async def _async_setup(self) -> None:
-        """Connect to a hub that pushes changes."""
-        if not self.hub.supports_push:
-            # The K1 connects when the first command is sent
-            return
-        try:
-            await self.hub.connect()
-        except HubError as err:
-            raise self._update_failed(err) from err
-        # Release the shared socket if the setup fails
-        self.config_entry.async_on_unload(self.async_disconnect)
-        self._stop_listening = self.hub.add_listener(self._async_handle_push)
-        # Keep polling, also without entities, to keep the session alive
+        """Connect to a hub that pushes changes and start polling."""
+        # The K1 connects when the first command is sent
+        if self.hub.supports_push:
+            try:
+                await self.hub.connect()
+            except HubError as err:
+                raise self._update_failed(err) from err
+            # Release the shared socket if the setup fails
+            self.config_entry.async_on_unload(self.async_disconnect)
+            self._stop_listening = self.hub.add_listener(self._async_handle_push)
+        # Keep polling, also without entities, to find devices that are paired
+        # later and to keep a session alive
         self.config_entry.async_on_unload(self.async_add_listener(lambda: None))
 
     def _update_failed(self, err: HubError) -> UpdateFailed:
