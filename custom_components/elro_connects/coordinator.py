@@ -7,13 +7,7 @@ from datetime import timedelta
 import logging
 from typing import Any
 
-from elro.device import (
-    ATTR_DEVICE_STATE,
-    ATTR_NAME,
-    ATTR_SIGNAL,
-    STATE_OFFLINE,
-    STATE_UNKNOWN,
-)
+from elro.device import ATTR_DEVICE_STATE, ATTR_NAME, STATE_OFFLINE, STATE_UNKNOWN
 from elro.hub import ElroHub, HubError
 from elro.k1.hub import K1Hub
 from elro.k2.hub import K2Hub
@@ -110,16 +104,6 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         if self.hub_type == HUB_K2:
             data.setdefault(ATTR_NAME, f"Elro device {device_id}")
 
-    def _mark_offline(self, data: DeviceData) -> None:
-        """Report a K2 device without a status as offline."""
-        # An unknown state that comes with a signal level is a real status
-        if (
-            self.hub_type == HUB_K2
-            and data.get(ATTR_DEVICE_STATE) == STATE_UNKNOWN
-            and ATTR_SIGNAL not in data
-        ):
-            data[ATTR_DEVICE_STATE] = STATE_OFFLINE
-
     def _keeps_state(self, known: DeviceData, data: DeviceData) -> bool:
         """Return if a report does not change the known state."""
         if data.get(ATTR_DEVICE_STATE) != STATE_UNKNOWN:
@@ -132,7 +116,6 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
     @callback
     def _async_handle_push(self, device_id: int, data: DeviceData) -> None:
         """Process a change reported by the hub."""
-        self._mark_offline(data)
         if self.data is None:
             # Not set until the first fetch, which the typing does not reflect
             return  # type: ignore[unreachable]
@@ -252,7 +235,6 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             async with self._api_lock:
                 new_data = await self.hub.get_devices()
                 for device_id, data in new_data.items():
-                    self._mark_offline(data)
                     self._add_default_name(device_id, data)
                 self._retry_count = 0
                 self._connector_data = new_data

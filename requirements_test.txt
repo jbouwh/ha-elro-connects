@@ -17,4 +17,4 @@ habluetooth==7.2.1
 
 pytest-homeassistant==2026.12.1
 
-lib-elro-connects==0.7.0.0b1
+lib-elro-connects==0.7.0.0b2
