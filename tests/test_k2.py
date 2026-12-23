@@ -321,6 +321,7 @@ async def test_reconfigure_cancelled(
     await _setup(hass)
     result = await k2_entry.start_reconfigure_flow(hass)
     mock_k2["connect"].side_effect = [asyncio.CancelledError, None]
+    mock_k2["disconnect"].reset_mock()
 
     with pytest.raises(asyncio.CancelledError):
         await hass.config_entries.flow.async_configure(
@@ -330,6 +331,8 @@ async def test_reconfigure_cancelled(
 
     assert k2_entry.data[CONF_HOST] == "1.1.1.1"
     assert k2_entry.state is config_entries.ConfigEntryState.LOADED
+    # Both the unloaded entry and the cancelled test release the port
+    assert mock_k2["disconnect"].await_count == 2
 
 
 async def test_reconfigure_unload_failed(

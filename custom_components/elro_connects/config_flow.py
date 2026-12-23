@@ -109,7 +109,9 @@ async def async_validate_k2_input(data: dict[str, Any]) -> dict[str, Any]:
         await hub.connect()
     except HubError as err:
         raise CannotConnect from err
-    await hub.disconnect()
+    finally:
+        # Also when the test is cancelled, or the port stays open
+        await hub.disconnect()
     # The local K2 protocol does not use the account or an API key
     unused = (CONF_USERNAME, CONF_PASSWORD, CONF_API_KEY)
     return {key: value for key, value in data.items() if key not in unused}
