@@ -21,7 +21,7 @@ RUN \
     && rm -rf /var/lib/apt/lists/*
 
 # Add go2rtc binary, use the version recommended by the go2rtc integration
-COPY --from=ghcr.io/alexxit/go2rtc:1.9.14 /usr/local/bin/go2rtc /bin/go2rtc
+COPY --from=ghcr.io/alexxit/go2rtc:1.10.0 /usr/local/bin/go2rtc /bin/go2rtc
 
 # Install uv
 RUN pip3 install uv

@@ -1,19 +1,20 @@
-# The test packages, such as pytest and its plugins, are pinned by
-# pytest-homeassistant-custom-component, so they are not pinned here.
-# mypy and ruff use the same versions as Home Assistant core.
-mypy==2.3.1
+# The test packages, such as pytest, are pinned by pytest-homeassistant, so
+# they are not pinned here, except for the plugins it does not bring.
+# The tools use the same versions as Home Assistant core.
+mypy==2.4.1
 pre-commit==4.7.0
-pytest-sugar>=1.1.1
-ruff==0.16.9
-# Home Assistant pins setuptools below 82 in its package constraints
-setuptools==81.0.0
+pytest-cov==7.1.0
+pytest-sugar==1.1.1
+ruff==0.17.5
+# Same version as the Home Assistant package constraints
+setuptools==84.0.0
 
-homeassistant==2026.10.2
-# Same versions as the Home Assistant bluetooth integration, newer releases
-# break the test fixtures of pytest-homeassistant-custom-component
+homeassistant==2026.12.1
+# Same versions as the Home Assistant bluetooth integration, the test fixtures
+# of pytest-homeassistant patch them
 bluetooth-auto-recovery==1.6.4
-habluetooth==7.1.2
+habluetooth==7.2.1
 
-pytest-homeassistant-custom-component==0.13.373
+pytest-homeassistant==2026.12.1
 
 lib-elro-connects==0.7.0.0b1

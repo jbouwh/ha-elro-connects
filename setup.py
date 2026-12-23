@@ -30,7 +30,4 @@ setup(
         "Programming Language :: Python",
         "Programming Language :: Python :: 3.14",
     ],
-    entry_points={
-        "pytest11": ["homeassistant = pytest_homeassistant_custom_component.plugins"]
-    },
 )

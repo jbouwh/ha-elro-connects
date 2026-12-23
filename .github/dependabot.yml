@@ -10,19 +10,21 @@ updates:
     cooldown:
       default-days: 14
     groups:
-      # pytest-homeassistant-custom-component pins an exact Home Assistant version
+      # The versions have to match. pytest-homeassistant does not enforce that,
+      # tests/test_dependencies.py checks it
       home-assistant:
         patterns:
           - homeassistant
-          - pytest-homeassistant-custom-component
+          - pytest-homeassistant
     ignore:
-      # Home Assistant pins setuptools below 82 in its package constraints
+      # Use the version of the Home Assistant package constraints, bumped by hand
       - dependency-name: setuptools
-        versions: [">=82"]
       # Bumped by hand, together with the requirement in manifest.json
       - dependency-name: lib-elro-connects
       # Use the same versions as Home Assistant core, bumped by hand
       - dependency-name: mypy
+      - dependency-name: pytest-cov
+      - dependency-name: pytest-sugar
       - dependency-name: ruff
   - package-ecosystem: github-actions
     directory: /
