@@ -165,7 +165,7 @@ To change the host, port or credentials later, select `Reconfigure` in the menu 
 
 Not every detector and connector could be tested on real hardware, so test results are very welcome, also when everything works. The K2 support in particular is experimental.
 
-Test with the latest [pre-release][releases], also with a K1. Pre-releases are not offered by default. The switch for them only exists once the integration is downloaded, so [install it](#installation) first if you have not done that yet:
+Test with the latest [pre-release][releases], also with a K1. Pre-releases are not offered by default. The switch for them only exists once the integration is downloaded. If you have not done that yet, first download it and restart Home Assistant (see [Installation](#installation)), but add the integration only after you installed the pre-release, as a K2 is not supported by the stable release:
 
 1. Go to `Settings` -> `Devices & services` -> `Marketplace` and open the device page of Elro Connects. On Home Assistant 2026.10 this is the device page in HACS.
 2. Enable the `Pre-release` entity, which is disabled by default, and turn on the switch.
