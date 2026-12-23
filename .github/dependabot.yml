@@ -10,7 +10,8 @@ updates:
     cooldown:
       default-days: 14
     groups:
-      # pytest-homeassistant pins the Home Assistant version it belongs to
+      # The versions have to match. pytest-homeassistant does not enforce that,
+      # tests/test_dependencies.py checks it
       home-assistant:
         patterns:
           - homeassistant
