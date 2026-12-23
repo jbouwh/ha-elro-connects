@@ -96,8 +96,8 @@ automation:
 
 ### Using HACS
 
-1. Install the [Home Assistant Community Store (HACS)](https://hacs.xyz/docs/use/download/download/).
-2. Search for `Elro Connects` in HACS and download it.
+1. Home Assistant 2026.11 and newer include HACS as `Settings` -> `Marketplace`. On 2026.10, install the [Home Assistant Community Store (HACS)](https://hacs.xyz/docs/use/download/download/) first.
+2. Search for `Elro Connects` in the Marketplace or HACS and download it.
 3. Restart Home Assistant.
 4. Go to `Settings` -> `Devices & services`, select `Add integration` and search for `Elro Connects`.
 
