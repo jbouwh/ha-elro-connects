@@ -35,7 +35,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the switch platform."""
-    # The library cannot switch a socket on a K2
+    # Switching a socket was not tested on a K2 yet
     if config_entry.runtime_data.hub_type == HUB_K2:
         return
     async_set_up_discovery_helper(

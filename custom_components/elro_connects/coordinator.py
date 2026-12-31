@@ -77,16 +77,14 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         self._stop_listening: Callable[[], None] | None = None
 
     async def _async_setup(self) -> None:
-        """Connect to a hub that pushes changes and start polling."""
-        # The K1 connects when the first command is sent
-        if self.hub.supports_push:
-            try:
-                await self.hub.connect()
-            except HubError as err:
-                raise self._update_failed(err) from err
-            # Release the shared socket if the setup fails
-            self.config_entry.async_on_unload(self.async_disconnect)
-            self._stop_listening = self.hub.add_listener(self._async_handle_push)
+        """Connect to the hub, listen for changes and start polling."""
+        try:
+            await self.hub.connect()
+        except HubError as err:
+            raise self._update_failed(err) from err
+        # Release the socket if the setup fails
+        self.config_entry.async_on_unload(self.async_disconnect)
+        self._stop_listening = self.hub.add_listener(self._async_handle_push)
         # Keep polling, also without entities, to find devices that are paired
         # later and to keep a session alive
         self.config_entry.async_on_unload(self.async_add_listener(lambda: None))
@@ -120,6 +118,9 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             # Not set until the first fetch, which the typing does not reflect
             return  # type: ignore[unreachable]
         new_device = device_id not in self.data
+        if new_device and self.hub_type == HUB_K1 and ATTR_NAME not in data:
+            # The K1 reports names only when polled, the next poll adds the device
+            return
         known = self.data.get(device_id, {})
         if not new_device and self._keeps_state(known, data):
             # Keep the known state, but take the other values
@@ -197,7 +198,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
     ) -> None:
         """Propagate name changes though the connector."""
         if self.hub_type == HUB_K2:
-            # Renaming is not supported on the K2
+            # Renaming was not tested on a K2 yet
             return
         if (
             event.data["action"] != "update"
@@ -258,11 +259,12 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 ) from err
 
     async def async_disconnect(self) -> None:
-        """Disconnect from the connector."""
+        """Disconnect from the connector, if that was not done yet."""
         async with self._api_lock:
-            if self._stop_listening:
-                self._stop_listening()
-                self._stop_listening = None
+            if self._stop_listening is None:
+                return
+            self._stop_listening()
+            self._stop_listening = None
             await self.hub.disconnect()
 
     @property

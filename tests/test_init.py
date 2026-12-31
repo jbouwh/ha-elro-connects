@@ -78,6 +78,22 @@ async def test_setup_integration_update_fail(
     )
 
 
+@pytest.mark.parametrize("command", ["connect", "result"])
+async def test_setup_failure_closes_the_connection(
+    hass: HomeAssistant,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+    command: str,
+) -> None:
+    """Test an open connection is closed once if the setup is retried."""
+    mock_k1_connector[command].side_effect = K1.K1ConnectionError
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    # A connection that was not made does not have to be closed
+    assert mock_k1_connector["disconnect"].await_count == (command == "result")
+
+
 async def test_setup_integration_exception(
     hass: HomeAssistant,
     caplog: pytest.LogCaptureFixture,
