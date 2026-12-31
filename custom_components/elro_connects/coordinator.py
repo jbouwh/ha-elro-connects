@@ -75,6 +75,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 entry.data[CONF_PORT],
                 entry.data.get(CONF_API_KEY),
             )
+        self._connected = False
         self._stop_listening: Callable[[], None] | None = None
         # New K1 devices that had no name in the last poll
         self._unnamed_devices: set[int] = set()
@@ -87,6 +88,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
             await self.hub.connect()
         except HubError as err:
             raise self._update_failed(err) from err
+        self._connected = True
         # Release the socket if the setup fails
         self.config_entry.async_on_unload(self.async_disconnect)
         self._stop_listening = self.hub.add_listener(self._async_handle_push)
@@ -288,11 +290,14 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
     async def async_disconnect(self) -> None:
         """Disconnect from the connector, if that was not done yet."""
         async with self._api_lock:
-            if self._stop_listening is None:
+            if not self._connected:
                 return
-            self._stop_listening()
-            self._stop_listening = None
+            if self._stop_listening is not None:
+                self._stop_listening()
+                self._stop_listening = None
             await self.hub.disconnect()
+            # Not before, to try again if the disconnect was cancelled
+            self._connected = False
 
     @property
     def connector_data(self) -> dict[int, DeviceData]:

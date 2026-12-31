@@ -1,5 +1,6 @@
 """Test the Elro Connects setup."""
 
+import asyncio
 import copy
 from datetime import timedelta
 from unittest.mock import AsyncMock
@@ -328,6 +329,25 @@ async def test_unloading_config_entry(
     )
     await hass.async_block_till_done()
     assert mock_k1_connector["result"].call_count == 0
+
+
+async def test_disconnect_again_after_cancellation(
+    hass: HomeAssistant,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+) -> None:
+    """Test a disconnect that was cancelled can be tried again."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    coordinator = mock_entry.runtime_data
+    disconnect = mock_k1_connector["disconnect"]
+    disconnect.side_effect = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await coordinator.async_disconnect()
+    disconnect.side_effect = None
+    assert await hass.config_entries.async_unload(mock_entry.entry_id)
+    # Again when the entry is unloaded, but only until it succeeds
+    assert disconnect.await_count == 2
 
 
 async def test_update_device_name(
