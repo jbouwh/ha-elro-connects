@@ -9,12 +9,12 @@ ruff==0.17.5
 # Same version as the Home Assistant package constraints
 setuptools==84.0.0
 
-homeassistant==2026.12.1
+homeassistant==2026.12.2
 # Same versions as the Home Assistant bluetooth integration, the test fixtures
 # of pytest-homeassistant patch them
 bluetooth-auto-recovery==1.6.4
 habluetooth==7.2.1
 
-pytest-homeassistant==2026.12.1
+pytest-homeassistant==2026.12.2
 
 lib-elro-connects==0.7.0.0b5
