@@ -11,6 +11,7 @@ from elro.device import ATTR_DEVICE_STATE, ATTR_NAME, STATE_OFFLINE, STATE_UNKNO
 from elro.hub import ElroHub, HubError
 from elro.k1.hub import K1Hub
 from elro.k2.hub import K2Hub
+from elro.utils import MAX_NAME_LENGTH
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_PORT
 from homeassistant.core import Event, HomeAssistant, callback
@@ -226,8 +227,10 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         if (name := device_entry.name_by_user) is None or name == device_entry.name:
             # The name was reset or not changed
             return
-        # The connector supports names up to 15 characters
-        await self.async_command(self.hub.set_name, device_id, name[:15])
+        # The connector stores the name in 15 bytes, an accented character takes 2
+        while len(name.encode("gbk", "replace")) > MAX_NAME_LENGTH:
+            name = name[:-1]
+        await self.async_command(self.hub.set_name, device_id, name)
 
     async def _async_fetch_connector_data(self) -> None:
         """Fetch new update from the connector."""

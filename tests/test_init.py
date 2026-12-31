@@ -395,6 +395,33 @@ async def test_update_device_name(
     assert mock_k1_connector["result"].call_count == 0
 
 
+async def test_update_device_name_with_accent(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+) -> None:
+    """Test a name is shortened to 15 bytes, an accented character takes 2."""
+    mock_k1_connector["result"].return_value = copy.deepcopy(MOCK_DEVICE_STATUS_DATA)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    device_entry = device_registry.async_get_device_by_identifier(
+        (DOMAIN, "ST_deadbeef0000_4"), mock_entry.entry_id
+    )
+    assert device_entry
+
+    mock_k1_connector["result"].reset_mock()
+    device_registry.async_update_device(
+        device_entry.id, name_by_user="Rauchmelder Küche"
+    )
+    await hass.async_block_till_done()
+    mock_k1_connector["result"].assert_awaited_once()
+    assert mock_k1_connector["result"].call_args.kwargs == {
+        "device_ID": 4,
+        "device_name": "Rauchmelder Kü",
+    }
+
+
 async def test_hub_device(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,

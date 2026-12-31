@@ -37,7 +37,7 @@ The `device_state` sensor can have of the following states:
 
 An alarm or another change that the connector reports by itself is shown right away. The sensors are also polled about every 15 seconds, so a change that the connector does not report can take some time to show up. If an unknown state is found that is not supported yet, the hexadecimal code will be assigned as state. Please open an issue [here](https://github.com/jbouwh/lib-elro-connects/issues/new) if a new state needs to be supported.
 
-If the name of the device is changed in HA, it is also updated in the Elro Connects app. Note the name has a 15 character length limit.
+If the name of the device is changed in HA, it is also updated in the Elro Connects app. A longer name is shortened to 15 characters there, in which a character with an accent counts as two.
 
 The `siren` platform (for enabling a test alarm) was tested and is supported for Fire, Heat, CO and Water alarms.
 Other device might only support a `device_state`, `signal_strength` and `battery` sensor. Note that the `device_state` and
