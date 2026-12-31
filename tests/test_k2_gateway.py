@@ -155,3 +155,27 @@ async def test_offline_push(
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID).state == STATE_OFF
+
+
+async def test_test_button(
+    hass: HomeAssistant, connector: FakeConnector, entry: MockConfigEntry
+) -> None:
+    """Test the frame a K2 sends when the test button of a device is pressed."""
+    connector.receive(
+        {
+            "action": "NODE_SEND",
+            "devID": CONNECTOR_ID,
+            "msg": {"deviceID": 1, "alarmMessage": "000CA100010013045317DF00C63A"},
+        }
+    )
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.elro_device_1_device_state").state == "test_alarm"
+    assert hass.states.get("siren.elro_device_1_test_alarm").state == STATE_ON
+    # It is only a test
+    assert hass.states.get(ENTITY_ID).state == STATE_OFF
+
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.elro_device_1_device_state").state == "normal"
+    assert hass.states.get("siren.elro_device_1_test_alarm").state == STATE_OFF
