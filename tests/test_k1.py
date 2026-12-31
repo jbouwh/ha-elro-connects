@@ -8,7 +8,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from elro.k1.api import K1
 from elro.k1.command import GET_ALL_EQUIPMENT_STATUS, GET_DEVICE_NAMES
 from elro.utils import get_device_states
-from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+    STATE_OFF,
+    STATE_ON,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
@@ -38,6 +44,8 @@ class FakeConnector:
         self.api: K1
         self.statuses = [_status(1, "0013", "0423AAFF"), _status(7, "0012", "0438AAFF")]
         self.names = {1: "Attic", 7: "Cellar"}
+        # A frame to send before the answer to a command
+        self.report: dict[str, Any] = {}
 
     async def process(
         self, api: K1, command: dict[str, Any], **_: Any
@@ -46,7 +54,10 @@ class FakeConnector:
         self.api = api
         if command == GET_DEVICE_NAMES:
             return {key: {"name": name} for key, name in self.names.items()}
-        assert command == GET_ALL_EQUIPMENT_STATUS
+        if command != GET_ALL_EQUIPMENT_STATUS:
+            if self.report:
+                self.send(**self.report)
+            return {}
         assert api.status_request_callback
         api.status_request_callback()
         return get_device_states(self.statuses)
@@ -122,3 +133,62 @@ async def test_new_device_waits_for_its_name(
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.garage").state == STATE_ON
+
+
+@pytest.mark.parametrize("name", ["Garage", None])
+async def test_new_device_without_a_name_in_the_poll(
+    hass: HomeAssistant,
+    connector: FakeConnector,
+    entry: MockConfigEntry,
+    name: str | None,
+) -> None:
+    """Test a new device without a name is held for one poll, but not longer."""
+    connector.statuses.append(_status(8, "0012", "042F55FF"))
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert 8 not in entry.runtime_data.data
+
+    if name:
+        connector.names[8] = name
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data[8].get("name") == name
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 3
+
+
+@pytest.mark.parametrize("service", [SERVICE_TURN_ON, SERVICE_TURN_OFF])
+async def test_alarm_during_a_siren_command(
+    hass: HomeAssistant, connector: FakeConnector, entry: MockConfigEntry, service: str
+) -> None:
+    """Test the expected state after a command does not hide a real alarm."""
+    connector.report = {"cmdId": 25, "answer_content": WATER_ALARM}
+    await hass.services.async_call(
+        "siren", service, {ATTR_ENTITY_ID: "siren.cellar_test_alarm"}, blocking=True
+    )
+    # A report of another device updates all entities
+    connector.send(**_status(1, "0013", "0422AAFF"))
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.cellar").state == STATE_ON
+    assert hass.states.get("sensor.cellar_device_state").state == "alarm"
+
+
+@pytest.mark.parametrize("reported", [True, False])
+async def test_socket_reports_during_a_command(
+    hass: HomeAssistant,
+    connector: FakeConnector,
+    entry: MockConfigEntry,
+    reported: bool,
+) -> None:
+    """Test the value that a socket reports is newer than the expected value."""
+    off = _status(3, "1200", "04FF0100")
+    connector.statuses.append(off)
+    connector.names[3] = "Lamp"
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    connector.report = off if reported else {}
+    await hass.services.async_call(
+        "switch", SERVICE_TURN_ON, {ATTR_ENTITY_ID: "switch.lamp_socket"}, blocking=True
+    )
+    expected = STATE_OFF if reported else STATE_ON
+    assert hass.states.get("switch.lamp_socket").state == expected

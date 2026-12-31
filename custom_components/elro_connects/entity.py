@@ -68,6 +68,13 @@ class ElroConnectsEntity(CoordinatorEntity[ElroConnectsCoordinator]):
         self.data = self.coordinator.data[self._device_id]
         self.async_write_ha_state()
 
+    @callback
+    def _async_show_expected(self, attribute: str, value: str) -> None:
+        """Show the expected result of a command, a report of the device is newer."""
+        if self._device_id not in self.coordinator.reported_devices:
+            self.data[attribute] = value
+        self.async_write_ha_state()
+
     @property
     def device_info(self) -> DeviceInfo:
         """Return info for device registry."""

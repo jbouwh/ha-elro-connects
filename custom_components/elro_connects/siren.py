@@ -99,8 +99,7 @@ class ElroConnectsSiren(ElroConnectsEntity, SirenEntity):
             self.coordinator.hub.test_alarm, self._device_id
         )
 
-        self.data[ATTR_DEVICE_STATE] = STATE_TEST_ALARM
-        self.async_write_ha_state()
+        self._async_show_expected(ATTR_DEVICE_STATE, STATE_TEST_ALARM)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Send a silence alarm request."""
@@ -109,5 +108,4 @@ class ElroConnectsSiren(ElroConnectsEntity, SirenEntity):
             self.coordinator.hub.silence_alarm, self._device_id
         )
 
-        self.data[ATTR_DEVICE_STATE] = STATE_SILENCE
-        self.async_write_ha_state()
+        self._async_show_expected(ATTR_DEVICE_STATE, STATE_SILENCE)

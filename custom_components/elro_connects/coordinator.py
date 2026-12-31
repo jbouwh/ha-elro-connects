@@ -76,6 +76,10 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 entry.data.get(CONF_API_KEY),
             )
         self._stop_listening: Callable[[], None] | None = None
+        # New K1 devices that had no name in the last poll
+        self._unnamed_devices: set[int] = set()
+        # The devices that reported a change since the last command was sent
+        self.reported_devices: set[int] = set()
 
     async def _async_setup(self) -> None:
         """Connect to the hub, listen for changes and start polling."""
@@ -103,6 +107,23 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         if self.hub_type == HUB_K2:
             data.setdefault(ATTR_NAME, f"Elro device {device_id}")
 
+    def _hold_unnamed_devices(self, devices: dict[int, DeviceData]) -> None:
+        """Leave out new K1 devices without a name, but only for one poll.
+
+        A device that reports while the names are requested can miss its name. The
+        next poll has the name, unless the device has none.
+        """
+        if self.hub_type != HUB_K1 or not self.data:
+            return
+        unnamed = {
+            device_id
+            for device_id, data in devices.items()
+            if device_id not in self.data and ATTR_NAME not in data
+        }
+        for device_id in unnamed - self._unnamed_devices:
+            del devices[device_id]
+        self._unnamed_devices = unnamed
+
     def _keeps_state(self, known: DeviceData, data: DeviceData) -> bool:
         """Return if a report does not change the known state."""
         if data.get(ATTR_DEVICE_STATE) != STATE_UNKNOWN:
@@ -122,6 +143,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
         if new_device and self.hub_type == HUB_K1 and ATTR_NAME not in data:
             # The K1 reports names only when polled, the next poll adds the device
             return
+        self.reported_devices.add(device_id)
         known = self.data.get(device_id, {})
         if not new_device and self._keeps_state(known, data):
             # Keep the known state, but take the other values
@@ -240,6 +262,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
                 new_data = await self.hub.get_devices()
                 for device_id, data in new_data.items():
                     self._add_default_name(device_id, data)
+                self._hold_unnamed_devices(new_data)
                 self._retry_count = 0
                 self._connector_data = new_data
         except HubError:
@@ -252,6 +275,7 @@ class ElroConnectsCoordinator(DataUpdateCoordinator[dict[int, DeviceData]]):
     ) -> None:
         """Execute a synchronized command through the hub."""
         async with self._api_lock:
+            self.reported_devices.clear()
             try:
                 await method(*args)
             except HubError as err:
