@@ -1,5 +1,6 @@
 """Test the Elro Connects setup."""
 
+import asyncio
 import copy
 from datetime import timedelta
 from unittest.mock import AsyncMock
@@ -76,6 +77,22 @@ async def test_setup_integration_update_fail(
         "elro_connects integration not ready yet: Could not get the device states "
         "from the connector: K1 connection error; Retrying" in caplog.text
     )
+
+
+@pytest.mark.parametrize("command", ["connect", "result"])
+async def test_setup_failure_closes_the_connection(
+    hass: HomeAssistant,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+    command: str,
+) -> None:
+    """Test an open connection is closed once if the setup is retried."""
+    mock_k1_connector[command].side_effect = K1.K1ConnectionError
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    # A connection that was not made does not have to be closed
+    assert mock_k1_connector["disconnect"].await_count == (command == "result")
 
 
 async def test_setup_integration_exception(
@@ -314,6 +331,25 @@ async def test_unloading_config_entry(
     assert mock_k1_connector["result"].call_count == 0
 
 
+async def test_disconnect_again_after_cancellation(
+    hass: HomeAssistant,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+) -> None:
+    """Test a disconnect that was cancelled can be tried again."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    coordinator = mock_entry.runtime_data
+    disconnect = mock_k1_connector["disconnect"]
+    disconnect.side_effect = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await coordinator.async_disconnect()
+    disconnect.side_effect = None
+    assert await hass.config_entries.async_unload(mock_entry.entry_id)
+    # Again when the entry is unloaded, but only until it succeeds
+    assert disconnect.await_count == 2
+
+
 async def test_update_device_name(
     hass: HomeAssistant,
     mock_k1_connector: dict[AsyncMock],
@@ -377,6 +413,33 @@ async def test_update_device_name(
     await hass.async_block_till_done()
 
     assert mock_k1_connector["result"].call_count == 0
+
+
+async def test_update_device_name_with_accent(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    mock_k1_connector: dict[AsyncMock],
+    mock_entry: ConfigEntry,
+) -> None:
+    """Test a name is shortened to 15 bytes, an accented character takes 2."""
+    mock_k1_connector["result"].return_value = copy.deepcopy(MOCK_DEVICE_STATUS_DATA)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    device_entry = device_registry.async_get_device_by_identifier(
+        (DOMAIN, "ST_deadbeef0000_4"), mock_entry.entry_id
+    )
+    assert device_entry
+
+    mock_k1_connector["result"].reset_mock()
+    device_registry.async_update_device(
+        device_entry.id, name_by_user="Rauchmelder Küche"
+    )
+    await hass.async_block_till_done()
+    mock_k1_connector["result"].assert_awaited_once()
+    assert mock_k1_connector["result"].call_args.kwargs == {
+        "device_ID": 4,
+        "device_name": "Rauchmelder Kü",
+    }
 
 
 async def test_hub_device(

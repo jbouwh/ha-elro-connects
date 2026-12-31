@@ -40,9 +40,9 @@ The `device_state` sensor can have one of the following states:
 
 When a device is offline, or the connector cannot be reached, its entities are unavailable. A temperature sensor that reports an invalid measurement (above 100 °C, below -40 °C or above 100 % humidity) is offline.
 
-Note that the sensors are polled about every 15 seconds. So it might take some time before an alarm state will be propagated. If a device reports a state that is not supported yet, the `device_state` sensor is `unknown` and a warning with the hexadecimal code is logged. Please open an issue [here](https://github.com/jbouwh/lib-elro-connects/issues/new) if a new state needs to be supported.
+An alarm or another change that the connector reports by itself is shown right away. The sensors are also polled about every 15 seconds, so a change that the connector does not report can take some time to show up. If a device reports a state that is not supported yet, the `device_state` sensor is `unknown` and a warning with the hexadecimal code is logged. Please open an issue [here](https://github.com/jbouwh/lib-elro-connects/issues/new) if a new state needs to be supported.
 
-If the name of the device is changed in HA, it is also updated in the Elro Connects app. Note the name has a 15 character length limit.
+If the name of the device is changed in HA, it is also updated in the Elro Connects app. A longer name is shortened to 15 characters there, in which a character with an accent counts as two.
 
 The alarm binary sensor is `on` when the device reports `alarm`, `fire_alarm` or `temperature_alarm`. A test alarm does not turn it on, so testing an alarm does not trigger your alarm automations. The `problem` sensor is `on` when the device reports `fault`, and the `battery` sensor is `on` when the device reports `low_battery`. Note that a device reports one state at a time. The door/window `opening` sensor is `on` when the door or window is open, and `unknown` while the sensor reports another state, such as `low_battery`.
 
